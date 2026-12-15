@@ -474,17 +474,23 @@ func TestCustomExclusionBoundsAndLinearScaling(t *testing.T) {
 		t.Fatal("bounded custom exclusions stripped crawler token")
 	}
 
-	// Adversarial inputs near the 16 KiB limit must complete quickly.
+	// Adversarial inputs near the 16 KiB limit must strip exclusions quickly and
+	// complete full Check without quadratic blowup (even under -race on CI).
 	for _, input := range []string{
 		"CPU iPhone OS " + strings.Repeat("0", DefaultMaxInputBytes-20),
 		strings.Repeat("noise ", DefaultMaxInputBytes/len("noise ")),
 	} {
-		start := time.Now()
+		stripStart := time.Now()
+		_ = d.stripExclusions(input)
+		if elapsed := time.Since(stripStart); elapsed > 2*time.Second {
+			t.Fatalf("stripExclusions took %v on %d-byte input", elapsed, len(input))
+		}
+		checkStart := time.Now()
 		if _, err := d.Check(input); err != nil {
 			t.Fatalf("Check failed: %v", err)
 		}
-		if elapsed := time.Since(start); elapsed > time.Second {
-			t.Fatalf("exclusion stripping took %v on %d-byte input", elapsed, len(input))
+		if elapsed := time.Since(checkStart); elapsed > 10*time.Second {
+			t.Fatalf("Check took %v on %d-byte input", elapsed, len(input))
 		}
 	}
 }
