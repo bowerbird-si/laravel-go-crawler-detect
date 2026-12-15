@@ -47,191 +47,210 @@ func foldMatchByte(b byte, byteMode bool) byte {
 
 // preparePattern parses pattern with Go's regexp/syntax parser and rewrites
 // the AST for ASCII-only case-insensitive matching against ASCII-lowercased
-// input. Inline case-folding flags (?i) and (?-i) are rejected so callers
-// cannot silently re-enable Unicode case folding or disable ASCII folding.
+// input. Non-ASCII literals and class members are preserved verbatim, and
+// explicit inline (?i) / (?-i) flag directives are rejected.
 func preparePattern(pattern string) (string, error) {
-	rePlain, err := syntax.Parse(pattern, syntax.Perl)
+	re, err := syntax.Parse(pattern, syntax.Perl)
 	if err != nil {
 		return "", ErrInvalidPattern
 	}
-	if hasInlineFoldFlag(rePlain, true) {
+	if hasExplicitInlineIFlag(pattern) {
 		return "", ErrInvalidPattern
 	}
-	reFold, err := syntax.Parse(pattern, syntax.Perl|syntax.FoldCase)
-	if err != nil {
-		return "", ErrInvalidPattern
-	}
-	if hasInlineFoldFlag(reFold, false) {
-		return "", ErrInvalidPattern
-	}
-	if err := rewriteASCIIFoldAST(reFold, rePlain); err != nil {
+	if err := rewriteASCIIFoldAST(re); err != nil {
 		return "", err
 	}
-	return reFold.String(), nil
+	return re.String(), nil
 }
 
-// hasInlineFoldFlag reports whether re contains a node whose FoldCase flag
-// differs from the parser's initial mode (detecting explicit (?i) or (?-i)).
-func hasInlineFoldFlag(re *syntax.Regexp, wantFlag bool) bool {
-	if re == nil {
-		return false
-	}
-	switch re.Op {
-	case syntax.OpLiteral, syntax.OpCharClass:
-		has := re.Flags&syntax.FoldCase != 0
-		if has == wantFlag {
-			// For OpCharClass, syntax.Parse clears FoldCase after expanding
-			// the class, so only check FoldCase when wantFlag is true.
-			if re.Op == syntax.OpLiteral || wantFlag {
-				return true
+// hasExplicitInlineIFlag scans a validated Go Perl RE2 pattern for explicit
+// inline (?...i...) or (?...-i...) flag directives outside character classes
+// and \Q...\E literal quotes.
+func hasExplicitInlineIFlag(pattern string) bool {
+	inClass := false
+	classFirst := false
+	for i := 0; i < len(pattern); {
+		if inClass {
+			switch pattern[i] {
+			case '\\':
+				i += 2
+				classFirst = false
+			case '[':
+				if end, ok := posixClassEnd(pattern, i); ok {
+					i = end
+					classFirst = false
+				} else {
+					i++
+					classFirst = false
+				}
+			case ']':
+				if !classFirst {
+					inClass = false
+				} else {
+					classFirst = false
+				}
+				i++
+			default:
+				i++
+				classFirst = false
 			}
+			continue
 		}
-	}
-	for _, sub := range re.Sub {
-		if hasInlineFoldFlag(sub, wantFlag) {
-			return true
+
+		switch pattern[i] {
+		case '\\':
+			if i+1 < len(pattern) && pattern[i+1] == 'Q' {
+				if end := strings.Index(pattern[i+2:], `\E`); end >= 0 {
+					i += 2 + end + 2
+				} else {
+					return false
+				}
+			} else {
+				i += 2
+			}
+		case '[':
+			inClass = true
+			classFirst = true
+			i++
+			if i < len(pattern) && pattern[i] == '^' {
+				i++
+			}
+		case '(':
+			if i+1 < len(pattern) && pattern[i+1] == '?' {
+				j := i + 2
+				if strings.HasPrefix(pattern[j:], "P<") || strings.HasPrefix(pattern[j:], "<") {
+					if end := strings.IndexByte(pattern[j:], '>'); end >= 0 {
+						i = j + end + 1
+						continue
+					}
+					return false
+				}
+				for j < len(pattern) && pattern[j] != ':' && pattern[j] != ')' {
+					if pattern[j] == 'i' {
+						return true
+					}
+					j++
+				}
+				i = j + 1
+				continue
+			}
+			i++
+		default:
+			i++
 		}
 	}
 	return false
 }
 
-// nonASCIIFoldPartners are the only two non-ASCII Unicode code points that
-// simple-fold to ASCII letters: U+017F (long s -> s/S) and U+212A (Kelvin -> k/K).
-var nonASCIIFoldPartners = [...]rune{'\u017f', '\u212a'}
+// posixClassEnd reports whether pattern[i:] starts with a Go RE2 POSIX class
+// ([:name:] or [:^name:]) and returns the index immediately after ":".
+func posixClassEnd(pattern string, i int) (int, bool) {
+	if !strings.HasPrefix(pattern[i:], "[:") {
+		return 0, false
+	}
+	rest := pattern[i+2:]
+	end := strings.Index(rest, ":]")
+	if end <= 0 {
+		return 0, false
+	}
+	name := rest[:end]
+	name = strings.TrimPrefix(name, "^")
+	switch name {
+	case "alnum", "alpha", "ascii", "blank", "cntrl", "digit", "graph",
+		"lower", "print", "punct", "space", "upper", "word", "xdigit":
+		return i + 2 + end + 2, true
+	default:
+		return 0, false
+	}
+}
 
-func rewriteASCIIFoldAST(fold, plain *syntax.Regexp) error {
-	if fold == nil {
+func rewriteASCIIFoldAST(node *syntax.Regexp) error {
+	if node == nil {
 		return nil
 	}
-	fold.Flags &^= syntax.FoldCase
-	switch fold.Op {
+	node.Flags &^= syntax.FoldCase
+	switch node.Op {
 	case syntax.OpLiteral:
-		for i, r := range fold.Rune {
+		for i, r := range node.Rune {
 			if r >= 'A' && r <= 'Z' {
-				fold.Rune[i] = r + ('a' - 'A')
+				node.Rune[i] = r + ('a' - 'A')
 			}
 		}
 		return nil
 	case syntax.OpCharClass:
-		runes := fold.Rune
-		for c := rune('a'); c <= 'z'; c++ {
-			if runeClassContains(runes, c) != runeClassContains(runes, c-('a'-'A')) {
-				// Asymmetric ASCII letter membership under FoldCase means (?-i) was used.
-				return ErrInvalidPattern
-			}
-		}
-		for _, partner := range nonASCIIFoldPartners {
-			if plain != nil && (plain.Op == syntax.OpCharClass || plain.Op == syntax.OpLiteral) {
-				if plainNodeContains(plain, partner) {
-					// If plain already gained partner only because of inline (?i),
-					// detect that by checking whether plain had symmetric ASCII folding
-					// for its partner letter ('s' or 'k') while partner is isolated.
-					hasPrev := runeClassContains(plain.Rune, partner-1)
-					hasNext := runeClassContains(plain.Rune, partner+1)
-					if plain.Op == syntax.OpCharClass && !hasPrev && !hasNext &&
-						((partner == '\u017f' && runeClassContains(plain.Rune, 's') && runeClassContains(plain.Rune, 'S')) ||
-							(partner == '\u212a' && runeClassContains(plain.Rune, 'k') && runeClassContains(plain.Rune, 'K'))) {
-						return ErrInvalidPattern
-					}
-					runes = addRuneToClass(runes, partner)
-				} else {
-					runes = removeRuneFromClass(runes, partner)
-				}
-			} else {
-				// Fallback when syntax.Parse simplified plain and fold differently:
-				// a negated class covers the neighbors of partner, whereas a positive
-				// class that gained partner only via FoldCase has partner isolated.
-				hasPrev := runeClassContains(runes, partner-1)
-				hasNext := runeClassContains(runes, partner+1)
-				if hasPrev && hasNext {
-					runes = addRuneToClass(runes, partner)
-				} else if !hasPrev && !hasNext {
-					runes = removeRuneFromClass(runes, partner)
-				}
-			}
-		}
-		runes = removeRangeFromClass(runes, 'A', 'Z')
+		negated := strings.HasPrefix(node.String(), "[^")
+		runes := foldASCIIClass(node.Rune, negated)
 		if len(runes) == 0 {
 			return ErrInvalidPattern
 		}
-		fold.Rune = runes
+		node.Rune = runes
 		return nil
 	}
-
-	var plainSubs []*syntax.Regexp
-	if plain != nil && plain.Op == fold.Op && len(plain.Sub) == len(fold.Sub) {
-		plainSubs = plain.Sub
-	}
-	for i, sub := range fold.Sub {
-		var pSub *syntax.Regexp
-		if plainSubs != nil {
-			pSub = plainSubs[i]
-		}
-		if err := rewriteASCIIFoldAST(sub, pSub); err != nil {
+	for _, sub := range node.Sub {
+		if err := rewriteASCIIFoldAST(sub); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func plainNodeContains(node *syntax.Regexp, target rune) bool {
-	switch node.Op {
-	case syntax.OpLiteral:
-		return len(node.Rune) == 1 && node.Rune[0] == target
-	case syntax.OpCharClass:
-		return runeClassContains(node.Rune, target)
-	default:
-		return false
-	}
-}
-
-func runeClassContains(pairs []rune, target rune) bool {
+// foldASCIIClass rewrites only the ASCII portion [0x00..0x7F] of an
+// OpCharClass for ASCII case-insensitive matching against ASCII-lowercased
+// input, leaving all non-ASCII runes [0x80..MaxRune] untouched.
+func foldASCIIClass(pairs []rune, negated bool) []rune {
+	var ascii [128]bool
 	for i := 0; i+1 < len(pairs); i += 2 {
-		if target >= pairs[i] && target <= pairs[i+1] {
-			return true
+		lo, hi := pairs[i], pairs[i+1]
+		if lo > 0x7f {
+			break
+		}
+		if hi > 0x7f {
+			hi = 0x7f
+		}
+		for r := lo; r <= hi; r++ {
+			ascii[r] = true
 		}
 	}
-	return false
-}
 
-func removeRuneFromClass(pairs []rune, target rune) []rune {
-	return removeRangeFromClass(pairs, target, target)
-}
-
-func removeRangeFromClass(pairs []rune, lo, hi rune) []rune {
-	out := make([]rune, 0, len(pairs)+2)
-	for i := 0; i+1 < len(pairs); i += 2 {
-		a, b := pairs[i], pairs[i+1]
-		if b < lo || a > hi {
-			out = append(out, a, b)
+	var folded [128]bool
+	for r := 0; r < 128; r++ {
+		if r >= 'A' && r <= 'Z' {
 			continue
 		}
-		if a < lo {
-			out = append(out, a, lo-1)
-		}
-		if b > hi {
-			out = append(out, hi+1, b)
+		if r >= 'a' && r <= 'z' {
+			upper := r - ('a' - 'A')
+			if negated {
+				folded[r] = ascii[r] && ascii[upper]
+			} else {
+				folded[r] = ascii[r] || ascii[upper]
+			}
+		} else {
+			folded[r] = ascii[r]
 		}
 	}
-	return out
-}
 
-func addRuneToClass(pairs []rune, target rune) []rune {
-	if runeClassContains(pairs, target) {
-		return pairs
-	}
-	out := make([]rune, 0, len(pairs)+2)
-	inserted := false
-	for i := 0; i+1 < len(pairs); i += 2 {
-		a, b := pairs[i], pairs[i+1]
-		if !inserted && target < a {
-			out = appendMergedRange(out, target, target)
-			inserted = true
+	out := make([]rune, 0, len(pairs)+4)
+	for r := 0; r < 128; {
+		if !folded[r] {
+			r++
+			continue
 		}
-		out = appendMergedRange(out, a, b)
+		start := r
+		for r+1 < 128 && folded[r+1] {
+			r++
+		}
+		out = appendMergedRange(out, rune(start), rune(r))
+		r++
 	}
-	if !inserted {
-		out = appendMergedRange(out, target, target)
+	for i := 0; i+1 < len(pairs); i += 2 {
+		lo, hi := pairs[i], pairs[i+1]
+		if hi < 0x80 {
+			continue
+		}
+		if lo < 0x80 {
+			lo = 0x80
+		}
+		out = appendMergedRange(out, lo, hi)
 	}
 	return out
 }

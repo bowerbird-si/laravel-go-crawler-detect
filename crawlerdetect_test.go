@@ -408,14 +408,46 @@ func TestCustomPatternASTFolding(t *testing.T) {
 		t.Fatal("^[^k-m]$ ASCII-only negation failed")
 	}
 
-	for _, tricky := range []string{`[a-[:upper:]]`, `\QBot[A-Z]\E`, `(?P<bot>ExampleBot)`} {
+	// Non-ASCII literals and explicit class members must stay verbatim.
+	eAcute := mustDetector(t, WithCustomPatterns([]string{"^é$"}, nil, nil))
+	if !eAcute.IsCrawler("é") || eAcute.IsCrawler("É") {
+		t.Fatal("^é$ did not preserve non-ASCII literal")
+	}
+	kelvin := mustDetector(t, WithCustomPatterns([]string{"^K$"}, nil, nil))
+	if !kelvin.IsCrawler("K") || kelvin.IsCrawler("K") || kelvin.IsCrawler("k") {
+		t.Fatal("^K$ did not preserve non-ASCII literal")
+	}
+	explicitKelvinClass := mustDetector(t, WithCustomPatterns([]string{"^[KkK]$"}, nil, nil))
+	if !explicitKelvinClass.IsCrawler("k") || !explicitKelvinClass.IsCrawler("K") || !explicitKelvinClass.IsCrawler("K") || explicitKelvinClass.IsCrawler("a") {
+		t.Fatal("^[KkK]$ did not preserve explicit non-ASCII class member")
+	}
+	notKelvin := mustDetector(t, WithCustomPatterns([]string{"^[^K]$"}, nil, nil))
+	if notKelvin.IsCrawler("K") || !notKelvin.IsCrawler("k") || !notKelvin.IsCrawler("K") {
+		t.Fatal("^[^K]$ did not preserve ASCII letters when excluding Kelvin sign")
+	}
+	eAcuteExcl := mustDetector(t, WithCustomPatterns([]string{"^[éÉ]$"}, []string{"é"}, nil))
+	if eAcuteExcl.IsCrawler("é") || !eAcuteExcl.IsCrawler("É") {
+		t.Fatal("custom non-ASCII exclusion é must strip é without stripping É")
+	}
+
+	// Valid simple classes that Go's parser may simplify into OpLiteral.
+	aa := mustDetector(t, WithCustomPatterns([]string{"^[Aa]$"}, nil, nil))
+	if !aa.IsCrawler("a") || !aa.IsCrawler("A") || aa.IsCrawler("b") {
+		t.Fatal("^[Aa]$ was not accepted cleanly")
+	}
+	digitOne := mustDetector(t, WithCustomPatterns([]string{"^[1]$"}, nil, nil))
+	if !digitOne.IsCrawler("1") || digitOne.IsCrawler("2") {
+		t.Fatal("^[1]$ was not accepted cleanly")
+	}
+
+	for _, tricky := range []string{`[a-[:upper:]]`, `\QBot[A-Z](?i)\E`, `(?P<id>ExampleBot)`} {
 		_, err := NewDetector(WithCustomPatterns([]string{tricky}, nil, nil))
 		if err != nil && !errors.Is(err, ErrInvalidPattern) {
 			t.Fatalf("unexpected error for %q: %v", tricky, err)
 		}
 	}
 
-	for _, bad := range []string{"(?i:k)", "(?i:[k-m])", "(?-i:Foo)", "(?-i:[A-Z0-9])"} {
+	for _, bad := range []string{"(?i:k)", "(?i:[k-m])", "(?-i:Foo)", "(?-i:[A-Z0-9])", "(?i:.)", "(?-i:.)", "^(?-i:.)$", "(?im:bot)"} {
 		if _, err := NewDetector(WithCustomPatterns([]string{bad}, nil, nil)); !errors.Is(err, ErrInvalidPattern) {
 			t.Errorf("pattern %q error = %v, want ErrInvalidPattern", bad, err)
 		}
