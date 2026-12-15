@@ -65,3 +65,17 @@ session per request and synchronize access if a session is shared across
 goroutines. Each detection replaces the previous match and error, including on
 rejected inputs. A failed header setter leaves the previous configuration in
 place, and callers must handle its error before continuing.
+
+## Laravel adapter
+
+The Laravel adapter validates CRAWLER_DETECT_* environment settings and custom
+detector options at application boot. The immutable detector is shared across
+requests. Middleware creates a request-local holder and initializes the
+mutable session only when queried. The adapter synchronizes its use of a
+session, and callers who use the session directly must coordinate concurrent
+access. Explicit user agent checks update only the current request's match.
+
+BlockCrawlers evaluates the current request headers and fails closed with
+HTTP 431 when the derived agent exceeds the byte limit or the header key or
+value count exceeds its configured limit. An oversized header cannot bypass
+the blocking middleware by triggering a detection error.
