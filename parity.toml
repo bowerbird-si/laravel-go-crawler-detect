@@ -5,37 +5,253 @@ schema = 1
 [upstream]
 package = "jaybizzle/crawler-detect"
 version = "1.4.3"
-commit = "1a667c348758a38aa7ab82d596bdc11e2da63002"     # the full commit SHA of that release
+commit = "1a667c348758a38aa7ab82d596bdc11e2da63002"
 license = "MIT"
 url = "https://github.com/JayBizzle/Crawler-Detect"
 
-[environment]
-# The normative PHP environment, pinned by digest. Fixtures generated elsewhere are not committed.
-image = "dunglas/frankenphp:1.13.1-php8.4-bookworm@sha256:433c1d21d37e256069cd65fbb475cc0d2f75240e49a20584712bbe155b033814"
-php = "8.4"
-
-[environment.packages]
-"jaybizzle/crawler-detect" = "v1.4.3"
-
-[regenerate]
-setup = "install-php-extensions @composer >/dev/null"
-command = "conformance/generate.sh"
-outputs = ["conformance/fixtures"]
-
 [fixtures]
-count = 0
-source = "self"
+# The fixtures come from their owner, the Rust port of jaybizzle/crawler-detect.
+# `scripts/kit parity sync` copies them into `path`; ability ids are shared.
+count = 101
+source = "github.com/bowerbird-si/laravel-rust-crawler-detect@565adbfb20bb847b062583cdc8622ee12c3c1a97:conformance/fixtures"
+path = "testdata/conformance"
 
 [parity]
-level = "partial"
+level = "full"
 verified = 2026-12-15
 
-# One row per upstream ability, all `planned` at first. Mark at least one row core = true.
-# A covered ability names specific tests or cases, for example:
-# tests = ["tests/limit.rs::multibyte_ellipsis", "conformance/cases/str.json#limit-multibyte"]
-# See the php-parity skill.
 [[ability]]
-id = "example"
-upstream = "Replace with the first ability of jaybizzle/crawler-detect"
-status = "planned"
+id = "crawler_detect.construct"
+upstream = "CrawlerDetect::__construct(?array $headers = null, $userAgent = null)"
+status = "covered"
 core = true
+tests = [
+  "conformance_core_test.go::TestDetectionFixturesMatchPHP",
+  "testdata/conformance/detection.json#detect-ctor-user-agent",
+  "testdata/conformance/headers.json#headers-sapi-bingbot-and-server-vars",
+]
+
+[[ability]]
+id = "crawler_detect.is_crawler"
+upstream = "CrawlerDetect::isCrawler(?string $userAgent = null)"
+status = "covered"
+core = true
+tests = [
+  "conformance_core_test.go::TestDetectionFixturesMatchPHP",
+  "testdata/conformance/detection.json#detect-googlebot",
+  "testdata/conformance/detection.json#detect-browser-chrome-windows",
+  "testdata/conformance/detection.json#detect-empty-string",
+]
+
+[[ability]]
+id = "crawler_detect.is_crawler.explicit_agent"
+upstream = "CrawlerDetect::isCrawler($userAgent) overrides stored user agent for that call without mutating it and resets matches"
+status = "covered"
+core = true
+tests = [
+  "conformance_core_test.go::TestStateFixturesMatchPHP",
+  "testdata/conformance/state.json#state-explicit-agent-does-not-mutate-stored-agent",
+  "testdata/conformance/state.json#state-empty-explicit-agent-falls-back-to-stored",
+  "testdata/conformance/state.json#state-matches-reset-across-calls",
+]
+
+[[ability]]
+id = "crawler_detect.get_matches"
+upstream = "CrawlerDetect::getMatches()"
+status = "covered"
+core = true
+tests = [
+  "conformance_core_test.go::TestStateFixturesMatchPHP",
+  "testdata/conformance/state.json#state-matches-reset-across-calls",
+]
+
+[[ability]]
+id = "crawler_detect.headers.sapi"
+upstream = "CrawlerDetect::setHttpHeaders($headers) with SAPI HTTP_* keys and ignoring non-header server vars"
+status = "covered"
+core = true
+tests = [
+  "conformance_core_test.go::TestHeadersFixturesMatchPHP",
+  "testdata/conformance/headers.json#headers-sapi-bingbot-and-server-vars",
+  "testdata/conformance/headers.json#headers-sapi-mixed-case",
+  "testdata/conformance/headers.json#headers-non-header-server-vars-ignored",
+]
+
+[[ability]]
+id = "crawler_detect.headers.http_names"
+upstream = "CrawlerDetect::setHttpHeaders($headers) with PSR-7/HttpFoundation/Swoole names, scalar or array values, rejecting Http-* hyphenated keys"
+status = "covered"
+core = true
+tests = [
+  "conformance_core_test.go::TestHeadersFixturesMatchPHP",
+  "testdata/conformance/headers.json#headers-psr7-array-values",
+  "testdata/conformance/headers.json#headers-psr7-multi-value-joined",
+  "testdata/conformance/headers.json#headers-scalar-lowercase-dashed",
+  "testdata/conformance/headers.json#headers-http-prefixed-hyphenated-ignored",
+]
+
+[[ability]]
+id = "crawler_detect.headers.superglobal_fallback"
+upstream = "CrawlerDetect::setHttpHeaders(null) / empty array falls back to PHP $_SERVER"
+status = "diverged"
+core = false
+reason = "Go has no PHP $_SERVER superglobal, so nil or empty header maps leave the stored headers empty without reading the process environment."
+tests = [
+  "conformance_core_test.go::TestHeadersFixturesMatchPHP",
+  "conformance_core_test.go::TestNoServerSuperglobalFallback",
+  "testdata/conformance/headers.json#headers-empty-gives-null-user-agent",
+]
+
+[[ability]]
+id = "crawler_detect.headers.get_ua_http_headers"
+upstream = "CrawlerDetect::getUaHttpHeaders() returns the 11 canonical HTTP_* header names in priority order"
+status = "covered"
+core = true
+tests = [
+  "conformance_core_test.go::TestHeadersFixturesMatchPHP",
+  "testdata/conformance/headers.json#headers-ua-http-headers-list",
+  "testdata/conformance/headers.json#headers-concatenation-priority-order",
+]
+
+[[ability]]
+id = "crawler_detect.user_agent.set_and_get"
+upstream = "CrawlerDetect::setUserAgent(?string $userAgent = null) and CrawlerDetect::getUserAgent()"
+status = "covered"
+core = true
+tests = [
+  "conformance_core_test.go::TestStateFixturesMatchPHP",
+  "testdata/conformance/state.json#state-set-headers-and-rebuild-user-agent",
+]
+
+[[ability]]
+id = "crawler_detect.exclusions"
+upstream = "Exclusions fixture strips browser tokens and device/app false positives before crawler matching"
+status = "covered"
+core = true
+tests = [
+  "conformance_core_test.go::TestDetectionFixturesMatchPHP",
+  "testdata/conformance/detection.json#detect-exclusion-cubot",
+  "testdata/conformance/detection.json#detect-exclusion-ipod",
+  "testdata/conformance/detection.json#detect-only-excluded-tokens",
+  "testdata/conformance/detection.json#detect-exclusion-preserves-name-intelligence",
+]
+
+[[ability]]
+id = "crawler_detect.crawlers.yandex_negative_lookahead"
+upstream = "Crawlers entry Yandex(?!Search) matches Yandex crawlers while excluding YandexSearch with leftmost-first precedence"
+status = "covered"
+core = true
+tests = [
+  "conformance_core_test.go::TestDetectionFixturesMatchPHP",
+  "testdata/conformance/detection.json#detect-yandex-search-excluded-by-lookahead",
+  "testdata/conformance/detection.json#detect-yandex-bot-precedence",
+  "testdata/conformance/detection.json#detect-yandex-search-then-yandexbot",
+  "testdata/conformance/detection.json#detect-googlebot-before-yandexbot",
+]
+
+[[ability]]
+id = "crawler_detect.crawlers.catch_all_linear"
+upstream = "Crawlers catch-all [a-z0-9\\-_]*(bot|crawl|...) matches full token in linear time"
+status = "covered"
+core = true
+tests = [
+  "conformance_core_test.go::TestDetectionFixturesMatchPHP",
+  "testdata/conformance/detection.json#detect-catchall-hyphen-underscore",
+  "testdata/conformance/detection.json#detect-catchall-long-match",
+  "testdata/conformance/detection.json#detect-catchall-long-nonmatch",
+]
+
+[[ability]]
+id = "crawler_detect.crawlers.sec_ch_ua"
+upstream = "Sec-CH-UA client hint crawler detection (HeadlessChrome and browser brands)"
+status = "covered"
+core = true
+tests = [
+  "conformance_core_test.go::TestDetectionFixturesMatchPHP",
+  "conformance_core_test.go::TestHeadersFixturesMatchPHP",
+  "testdata/conformance/detection.json#detect-sec-ch-ua-headless-chrome",
+  "testdata/conformance/detection.json#detect-sec-ch-ua-google-chrome",
+  "testdata/conformance/headers.json#headers-non-sapi-sec-ch-ua",
+]
+
+[[ability]]
+id = "crawler_detect.crawlers.amazon_cloudfront_excluded"
+upstream = "Regression guard (#594): Amazon CloudFront is not classified as a crawler"
+status = "covered"
+core = false
+tests = [
+  "conformance_core_test.go::TestDetectionFixturesMatchPHP",
+  "testdata/conformance/detection.json#detect-browser-amazon-cloudfront",
+]
+
+[[ability]]
+id = "crawler_detect.compile_regex"
+upstream = "CrawlerDetect::compileRegex(array $patterns)"
+status = "diverged"
+core = false
+reason = "Go's linear-time RE2 engine lacks PCRE lookaround and backreferences, so CompileRegex omits PHP's (?<![a-z0-9\\-_]) backtracking guard and NewDetector rejects unsupported custom PCRE syntax with ErrInvalidPattern."
+tests = [
+  "conformance_core_test.go::TestStateFixturesMatchPHP",
+  "conformance_core_test.go::TestCustomPCREPatternsRejected",
+  "testdata/conformance/state.json#state-compile-regex-basic",
+  "testdata/conformance/state.json#state-compile-regex-open-prefix",
+]
+
+[[ability]]
+id = "crawler_detect.input_bounds"
+upstream = "CrawlerDetect::isCrawler() PCRE limit error handling (pcre.backtrack_limit)"
+status = "diverged"
+core = false
+reason = "Go's linear-time RE2 engine avoids catastrophic PCRE backtracking and enforces configurable limits of 16,384 input bytes, 256 header keys, and 64 values per key by default, with ErrInputTooLong or ErrTooManyHeaders from fallible APIs and false from IsCrawler on rejected input."
+tests = [
+  "crawlerdetect_test.go::TestLimits",
+  "conformance_core_test.go::TestDetectionFixturesMatchPHP",
+  "testdata/conformance/detection.json#detect-catchall-long-match",
+  "testdata/conformance/detection.json#detect-catchall-long-nonmatch",
+]
+
+[[ability]]
+id = "laravel.service_provider"
+upstream = "LaravelCrawlerDetectServiceProvider registers CrawlerDetect singleton and alias"
+status = "covered"
+core = true
+tests = [
+  "laravelcrawlerdetect/conformance_test.go::TestLaravelFixturesMatchPHP",
+  "laravelcrawlerdetect/laravelcrawlerdetect_test.go::TestRegistrationAndConfiguration",
+  "testdata/conformance/laravel.json#laravel-provider-singleton-and-facade-crawler",
+]
+
+[[ability]]
+id = "laravel.facade"
+upstream = "LaravelCrawlerDetect facade (Crawler alias) exposes detection methods"
+status = "covered"
+core = true
+tests = [
+  "laravelcrawlerdetect/conformance_test.go::TestLaravelFixturesMatchPHP",
+  "testdata/conformance/laravel.json#laravel-provider-singleton-and-facade-crawler",
+  "testdata/conformance/laravel.json#laravel-provider-facade-browser-with-override",
+]
+
+[[ability]]
+id = "laravel.request_helpers"
+upstream = "Request::crawler() and Request::isCrawler(?string $userAgent = null) request-scoped macros"
+status = "covered"
+core = true
+tests = [
+  "laravelcrawlerdetect/conformance_test.go::TestLaravelFixturesMatchPHP",
+  "testdata/conformance/laravel.json#laravel-request-macros-scoped-and-isolated",
+  "testdata/conformance/laravel.json#laravel-request-macros-from-header",
+]
+
+[[ability]]
+id = "laravel.middleware"
+upstream = "Request middleware for attaching crawler detection and optional bot blocking"
+status = "covered"
+core = true
+tests = [
+  "laravelcrawlerdetect/conformance_test.go::TestLaravelFixturesMatchPHP",
+  "laravelcrawlerdetect/laravelcrawlerdetect_test.go::TestGlobalAttachmentAndViewHelper",
+  "laravelcrawlerdetect/laravelcrawlerdetect_test.go::TestBlockCrawlers",
+  "testdata/conformance/laravel.json#laravel-request-macros-scoped-and-isolated",
+  "testdata/conformance/laravel.json#laravel-request-macros-from-header",
+]

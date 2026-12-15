@@ -1,0 +1,405 @@
+{
+    "generated_by": {
+        "generator": "conformance/php/generate.php",
+        "php": "8.5.12",
+        "packages": {
+            "jaybizzle/crawler-detect": "v1.4.3",
+            "jaybizzle/laravel-crawler-detect": "v2.1.0",
+            "laravel/framework": "v13.46.0",
+            "symfony/http-foundation": "v8.2.1"
+        }
+    },
+    "group": "headers",
+    "cases": [
+        {
+            "id": "headers-ua-http-headers-list",
+            "in": {
+                "id": "headers-ua-http-headers-list",
+                "fn": "ua_http_headers"
+            },
+            "out": {
+                "headers": [
+                    "HTTP_USER_AGENT",
+                    "HTTP_X_OPERAMINI_PHONE_UA",
+                    "HTTP_X_DEVICE_USER_AGENT",
+                    "HTTP_X_ORIGINAL_USER_AGENT",
+                    "HTTP_X_SKYFIRE_PHONE",
+                    "HTTP_X_BOLT_PHONE_UA",
+                    "HTTP_DEVICE_STOCK_UA",
+                    "HTTP_X_UCBROWSER_DEVICE_UA",
+                    "HTTP_FROM",
+                    "HTTP_X_SCANNER",
+                    "HTTP_SEC_CH_UA"
+                ]
+            }
+        },
+        {
+            "id": "headers-sapi-bingbot-and-server-vars",
+            "in": {
+                "id": "headers-sapi-bingbot-and-server-vars",
+                "fn": "headers",
+                "headers": {
+                    "DOCUMENT_ROOT": "/var/www/example",
+                    "GATEWAY_INTERFACE": "CGI/1.1",
+                    "HTTP_ACCEPT": "*/*",
+                    "HTTP_FROM": "bingbot(at)example.test",
+                    "HTTP_HOST": "www.example.com",
+                    "HTTP_USER_AGENT": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
+                    "QUERY_STRING": "order=closingDate",
+                    "REMOTE_ADDR": "127.0.0.1",
+                    "REQUEST_METHOD": "GET",
+                    "REQUEST_URI": "/?test=testing"
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "bingbot",
+                "user_agent": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) bingbot(at)example.test "
+            }
+        },
+        {
+            "id": "headers-sapi-http-from-with-browser-ua",
+            "in": {
+                "id": "headers-sapi-http-from-with-browser-ua",
+                "fn": "headers",
+                "headers": {
+                    "HTTP_FROM": "googlebot(at)example.test",
+                    "HTTP_USER_AGENT": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "googlebot",
+                "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 googlebot(at)example.test "
+            }
+        },
+        {
+            "id": "headers-sapi-mixed-case",
+            "in": {
+                "id": "headers-sapi-mixed-case",
+                "fn": "headers",
+                "headers": {
+                    "Http_User_Agent": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "bingbot",
+                "user_agent": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) "
+            }
+        },
+        {
+            "id": "headers-psr7-array-values",
+            "in": {
+                "id": "headers-psr7-array-values",
+                "fn": "headers",
+                "headers": {
+                    "Host": [
+                        "www.example.com"
+                    ],
+                    "User-Agent": [
+                        "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
+                    ]
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "bingbot",
+                "user_agent": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) "
+            }
+        },
+        {
+            "id": "headers-psr7-multi-value-joined",
+            "in": {
+                "id": "headers-psr7-multi-value-joined",
+                "fn": "headers",
+                "headers": {
+                    "User-Agent": [
+                        "CustomClient/1.0",
+                        "Googlebot/2.1"
+                    ]
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Googlebot",
+                "user_agent": "CustomClient/1.0, Googlebot/2.1 "
+            }
+        },
+        {
+            "id": "headers-lowercase-dashed-array",
+            "in": {
+                "id": "headers-lowercase-dashed-array",
+                "fn": "headers",
+                "headers": {
+                    "user-agent": [
+                        "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
+                    ]
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "bingbot",
+                "user_agent": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) "
+            }
+        },
+        {
+            "id": "headers-scalar-lowercase-dashed",
+            "in": {
+                "id": "headers-scalar-lowercase-dashed",
+                "fn": "headers",
+                "headers": {
+                    "user-agent": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "bingbot",
+                "user_agent": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) "
+            }
+        },
+        {
+            "id": "headers-non-sapi-from-with-browser-ua",
+            "in": {
+                "id": "headers-non-sapi-from-with-browser-ua",
+                "fn": "headers",
+                "headers": {
+                    "From": [
+                        "googlebot(at)example.test"
+                    ],
+                    "User-Agent": [
+                        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                    ]
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "googlebot",
+                "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 googlebot(at)example.test "
+            }
+        },
+        {
+            "id": "headers-non-sapi-sec-ch-ua",
+            "in": {
+                "id": "headers-non-sapi-sec-ch-ua",
+                "fn": "headers",
+                "headers": {
+                    "Sec-CH-UA": [
+                        "\"HeadlessChrome\";v=\"129\", \"Not=A?Brand\";v=\"8\", \"Chromium\";v=\"129\""
+                    ]
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Headless",
+                "user_agent": "\"HeadlessChrome\";v=\"129\", \"Not=A?Brand\";v=\"8\", \"Chromium\";v=\"129\" "
+            }
+        },
+        {
+            "id": "headers-non-header-server-vars-ignored",
+            "in": {
+                "id": "headers-non-header-server-vars-ignored",
+                "fn": "headers",
+                "headers": {
+                    "REQUEST_URI": "/?utm_source=bingbot",
+                    "QUERY_STRING": "utm_source=bingbot",
+                    "HTTP_USER_AGENT": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                }
+            },
+            "out": {
+                "is_crawler": false,
+                "matches": null,
+                "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 "
+            }
+        },
+        {
+            "id": "headers-http-prefixed-hyphenated-ignored",
+            "in": {
+                "id": "headers-http-prefixed-hyphenated-ignored",
+                "fn": "headers",
+                "headers": {
+                    "Http-User-Agent": [
+                        "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
+                    ],
+                    "Http-From": [
+                        "googlebot(at)example.test"
+                    ],
+                    "User-Agent": [
+                        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                    ]
+                }
+            },
+            "out": {
+                "is_crawler": false,
+                "matches": null,
+                "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 "
+            }
+        },
+        {
+            "id": "headers-alt-operamini-phone-ua",
+            "in": {
+                "id": "headers-alt-operamini-phone-ua",
+                "fn": "headers",
+                "headers": {
+                    "X-OperaMini-Phone-UA": "Googlebot/2.1"
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Googlebot",
+                "user_agent": "Googlebot/2.1 "
+            }
+        },
+        {
+            "id": "headers-alt-x-device-user-agent",
+            "in": {
+                "id": "headers-alt-x-device-user-agent",
+                "fn": "headers",
+                "headers": {
+                    "X-Device-User-Agent": "bingbot/2.0"
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "bingbot",
+                "user_agent": "bingbot/2.0 "
+            }
+        },
+        {
+            "id": "headers-alt-x-original-user-agent",
+            "in": {
+                "id": "headers-alt-x-original-user-agent",
+                "fn": "headers",
+                "headers": {
+                    "X-Original-User-Agent": "DuckDuckBot/1.0"
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "DuckDuckBot",
+                "user_agent": "DuckDuckBot/1.0 "
+            }
+        },
+        {
+            "id": "headers-alt-x-skyfire-phone",
+            "in": {
+                "id": "headers-alt-x-skyfire-phone",
+                "fn": "headers",
+                "headers": {
+                    "X-Skyfire-Phone": "Baiduspider/2.0"
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Baiduspider",
+                "user_agent": "Baiduspider/2.0 "
+            }
+        },
+        {
+            "id": "headers-alt-x-bolt-phone-ua",
+            "in": {
+                "id": "headers-alt-x-bolt-phone-ua",
+                "fn": "headers",
+                "headers": {
+                    "X-Bolt-Phone-UA": "Twitterbot/1.0"
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Twitterbot",
+                "user_agent": "Twitterbot/1.0 "
+            }
+        },
+        {
+            "id": "headers-alt-device-stock-ua",
+            "in": {
+                "id": "headers-alt-device-stock-ua",
+                "fn": "headers",
+                "headers": {
+                    "Device-Stock-UA": "Applebot/0.1"
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Applebot",
+                "user_agent": "Applebot/0.1 "
+            }
+        },
+        {
+            "id": "headers-alt-x-ucbrowser-device-ua",
+            "in": {
+                "id": "headers-alt-x-ucbrowser-device-ua",
+                "fn": "headers",
+                "headers": {
+                    "X-UCBrowser-Device-UA": "Slackbot/1.0"
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Slackbot",
+                "user_agent": "Slackbot/1.0 "
+            }
+        },
+        {
+            "id": "headers-alt-x-scanner",
+            "in": {
+                "id": "headers-alt-x-scanner",
+                "fn": "headers",
+                "headers": {
+                    "X-Scanner": "Netsparker"
+                }
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Netsparker",
+                "user_agent": "Netsparker "
+            }
+        },
+        {
+            "id": "headers-concatenation-priority-order",
+            "in": {
+                "id": "headers-concatenation-priority-order",
+                "fn": "headers",
+                "headers": {
+                    "Sec-CH-UA": "\"Chromium\";v=\"129\"",
+                    "From": "ops(at)example.test",
+                    "User-Agent": "CustomBrowser/1.0"
+                }
+            },
+            "out": {
+                "is_crawler": false,
+                "matches": null,
+                "user_agent": "CustomBrowser/1.0 ops(at)example.test \"Chromium\";v=\"129\" "
+            }
+        },
+        {
+            "id": "headers-empty-gives-null-user-agent",
+            "in": {
+                "id": "headers-empty-gives-null-user-agent",
+                "fn": "headers",
+                "headers": []
+            },
+            "out": {
+                "is_crawler": false,
+                "matches": null,
+                "user_agent": null
+            }
+        },
+        {
+            "id": "headers-unrelated-http-headers-only",
+            "in": {
+                "id": "headers-unrelated-http-headers-only",
+                "fn": "headers",
+                "headers": {
+                    "HTTP_ACCEPT": "text/html",
+                    "HTTP_HOST": "example.com"
+                }
+            },
+            "out": {
+                "is_crawler": false,
+                "matches": null,
+                "user_agent": null
+            }
+        }
+    ]
+}

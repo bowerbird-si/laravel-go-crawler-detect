@@ -1,0 +1,64 @@
+tagline = "Detect crawlers from user agents and request headers in Go."
+lead = "Check explicit user agents in any Go service or classify Laravel for Go requests through a service provider and middleware. Inspect the matching token, limit header processing, and compare behavior with 101 PHP-generated fixtures."
+install = "go get github.com/bowerbird-si/laravel-go-crawler-detect"
+
+[[feature]]
+title = "Standard-library core"
+text = "Classify explicit agent strings or HTTP headers without booting a Laravel application."
+
+[[feature]]
+title = "Request header detection"
+text = "Combine User-Agent, From, Sec-CH-UA, and other recognized headers in a fixed order."
+
+[[feature]]
+title = "Request-local matches"
+text = "Use Laravel helpers to read the latest match or try an override without replacing the stored agent."
+
+[[feature]]
+title = "Route middleware"
+text = "Block detected crawlers on selected routes and return HTTP 431 when header limits are exceeded."
+
+[[feature]]
+title = "Custom signatures"
+text = "Add recognized headers, crawler signatures, and exclusions at application startup."
+
+[[feature]]
+title = "PHP fixture coverage"
+text = "101 fixtures cover standalone detection, header normalization, session behavior, and Laravel helpers."
+
+[[example]]
+title = "Check a user agent"
+text = "Check reports the classification and matching text."
+lang = "go"
+code = '''
+result, err := crawlerdetect.Check("Mozilla/5.0 (compatible; Googlebot/2.1)")
+if err != nil {
+	panic(err)
+}
+fmt.Println(result.Crawler, result.Match)
+'''
+
+[[example]]
+title = "Read From alongside User-Agent"
+text = "CheckHeaders returns bingbot for these request headers."
+lang = "go"
+code = '''
+result, err := crawlerdetect.CheckHeaders(http.Header{
+	"User-Agent": {"Mozilla/5.0"},
+	"From":       {"bingbot"},
+})
+if err != nil {
+	panic(err)
+}
+fmt.Printf("%q\n", result.Match)
+'''
+
+[[example]]
+title = "Block crawlers on one route"
+text = "Mount BlockCrawlers on a route to return HTTP 403 on a match."
+lang = "go"
+code = '''
+route.Get("/members", func(*web.Request) *web.Response {
+	return web.Text("Welcome")
+}).Middleware(laravelcrawlerdetect.BlockCrawlers{})
+'''

@@ -1,0 +1,115 @@
+{
+    "generated_by": {
+        "generator": "conformance/php/generate.php",
+        "php": "8.5.12",
+        "packages": {
+            "jaybizzle/crawler-detect": "v1.4.3",
+            "jaybizzle/laravel-crawler-detect": "v2.1.0",
+            "laravel/framework": "v13.46.0",
+            "symfony/http-foundation": "v8.2.1"
+        }
+    },
+    "group": "laravel",
+    "cases": [
+        {
+            "id": "laravel-provider-singleton-and-facade-crawler",
+            "in": {
+                "id": "laravel-provider-singleton-and-facade-crawler",
+                "fn": "laravel_provider",
+                "server": {
+                    "HTTP_USER_AGENT": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+                }
+            },
+            "out": {
+                "singleton_same_as_alias": true,
+                "facade_is_crawler": true,
+                "facade_matches": "Googlebot",
+                "facade_user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html) ",
+                "ua_http_headers_count": 11
+            }
+        },
+        {
+            "id": "laravel-provider-facade-browser-with-override",
+            "in": {
+                "id": "laravel-provider-facade-browser-with-override",
+                "fn": "laravel_provider",
+                "server": {
+                    "HTTP_USER_AGENT": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                },
+                "user_agent": "Mozilla/5.0 (compatible; aiHitBot/2.9; +https://www.aihitdata.com/about)"
+            },
+            "out": {
+                "singleton_same_as_alias": true,
+                "facade_is_crawler": true,
+                "facade_matches": "aiHit",
+                "facade_user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 ",
+                "ua_http_headers_count": 11
+            }
+        },
+        {
+            "id": "laravel-request-macros-scoped-and-isolated",
+            "in": {
+                "id": "laravel-request-macros-scoped-and-isolated",
+                "fn": "laravel_request_macros",
+                "primary_server": {
+                    "HTTP_USER_AGENT": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                },
+                "request_1_server": {
+                    "HTTP_USER_AGENT": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                },
+                "override_user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+                "request_2_server": {
+                    "HTTP_USER_AGENT": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
+                }
+            },
+            "out": {
+                "shared_initial": false,
+                "shared_after": false,
+                "req1_not_same_as_shared": true,
+                "req1_cached_same_instance": true,
+                "req1_not_same_as_req2": true,
+                "req1_initial": false,
+                "req1_initial_matches": null,
+                "req1_override": true,
+                "req1_override_matches": "Googlebot",
+                "req1_after_override": false,
+                "req1_after_matches": null,
+                "req2_initial": true,
+                "req2_initial_matches": "bingbot"
+            }
+        },
+        {
+            "id": "laravel-request-macros-from-header",
+            "in": {
+                "id": "laravel-request-macros-from-header",
+                "fn": "laravel_request_macros",
+                "primary_server": {
+                    "HTTP_USER_AGENT": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0.0.0 Safari/537.36"
+                },
+                "request_1_server": {
+                    "HTTP_FROM": "googlebot(at)example.test",
+                    "HTTP_USER_AGENT": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36"
+                },
+                "override_user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
+                "request_2_server": {
+                    "HTTP_SEC_CH_UA": "\"HeadlessChrome\";v=\"129\", \"Not=A?Brand\";v=\"8\", \"Chromium\";v=\"129\""
+                }
+            },
+            "out": {
+                "shared_initial": false,
+                "shared_after": false,
+                "req1_not_same_as_shared": true,
+                "req1_cached_same_instance": true,
+                "req1_not_same_as_req2": true,
+                "req1_initial": true,
+                "req1_initial_matches": "googlebot",
+                "req1_override": false,
+                "req1_override_matches": null,
+                "req1_after_override": true,
+                "req1_after_matches": "googlebot",
+                "req2_initial": true,
+                "req2_initial_matches": "Headless"
+            }
+        }
+    ]
+}
