@@ -111,6 +111,13 @@ func assertDetection(t *testing.T, session *crawlerdetect.CrawlerDetect, want de
 	}
 	match, present := session.Matched()
 	assertNullableString(t, "matches", match, present, want.Matches)
+	wantMatch := ""
+	if want.Matches != nil {
+		wantMatch = *want.Matches
+	}
+	if gotMatch := session.GetMatches(); gotMatch != wantMatch {
+		t.Errorf("GetMatches() = %q, want %q", gotMatch, wantMatch)
+	}
 	assertSessionAgent(t, session, want.UserAgent)
 }
 

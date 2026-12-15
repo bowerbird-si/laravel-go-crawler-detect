@@ -8,7 +8,7 @@ A client can claim to be any crawler, send conflicting headers, or omit them. Ne
 
 ## Limits
 
-Go's RE2-based regexp engine evaluates a fixed regexp in linear time in input length. The bundled `Yandex(?!Search)` rule uses an O(n) scan with a bounded suffix comparison and retains leftmost-first precedence with the other signatures. Custom patterns use Go regexp syntax and are checked at startup.
+Go's RE2-based regexp engine evaluates a fixed regexp in linear time in input length. The bundled `Yandex(?!Search)` rule uses an O(n) scan with a bounded suffix comparison and retains leftmost-first precedence with the other signatures. Custom patterns are validated and ASCII-folded on Go's `regexp/syntax` tree at startup, and custom exclusions must be non-empty with bounded match length (at most 256 runes) so repeated stripping stays linear.
 
 The default byte limit is 16,384 for a direct or header-derived agent, including join separators. The header parser also limits the map to 256 keys and each key to 64 values. Set network-level header and request limits separately because the detector sees headers after HTTP parsing.
 
@@ -20,6 +20,6 @@ The detector accepts regular HTTP names and SAPI-style names such as `HTTP_USER_
 
 ## Request state
 
-The immutable `Detector` can serve multiple requests concurrently. A `CrawlerDetect` session holds the stored agent and latest match for one request. Laravel middleware creates the session lazily and keeps it local to the request. An explicit override updates the latest match without overwriting the stored agent. Synchronize direct session access if you use it concurrently.
+The immutable `Detector` can serve multiple requests concurrently. A `CrawlerDetect` session holds the stored agent and latest match for one request; `SetUserAgent` and `NewWithHeaders` retain a caller-supplied string reference until replacement while `IsCrawler` and `Check` enforce `MaxInputBytes` before matching. Laravel middleware binds the lazy session to the framework's per-request unit of work so derived contexts within one request share it while routed child requests stay isolated. An explicit override updates the latest match without overwriting the stored agent. Synchronize direct session access and any concurrent mutation of an `http.Header` map.
 
 See the [security policy](../SECURITY.md) for vulnerability reporting and the [threat model](../design/threat-model.md) for implementation details.

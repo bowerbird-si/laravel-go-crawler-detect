@@ -18,7 +18,7 @@ Pass options to `crawlerdetect.NewDetector`. For a stateful check, call `NewSess
 
 Use positive values for all three request limits. Fallible checks report `ErrInputTooLong` when the agent exceeds the byte limit and `ErrTooManyHeaders` for header key or value count limits. Use `errors.Is` to inspect these errors. The boolean helpers return `false` for rejected input. A session's `LastError()` returns the error from its latest `IsCrawler` call.
 
-Custom patterns use Go regexp syntax with ASCII case-insensitive matching. Use trusted patterns and header names. The custom lists permit 256 total entries with at most 1,024 bytes per entry. Invalid patterns return `ErrInvalidPattern`. Invalid names, limits, or list counts return `ErrInvalidConfig`.
+Custom patterns use Go regexp (RE2) syntax rewritten on the parsed syntax tree for ASCII case-insensitive matching. Inline `(?i)` and `(?-i)` flags, lookaround, and backreferences are rejected with `ErrInvalidPattern`. Custom exclusions must also be non-empty and have a bounded maximum match length of 256 runes (no `*`, `+`, or unbounded `{m,}` quantifiers) so repeated stripping stays linear in input size. Use trusted patterns and header names. The custom lists permit 256 total entries with at most 1,024 bytes per entry. Invalid names, limits, or list counts return `ErrInvalidConfig`.
 
 ## Laravel environment and Config
 

@@ -360,6 +360,115 @@ func TestConcurrentChecksAndSessions(t *testing.T) {
 	wg.Wait()
 }
 
+func TestCustomPatternASTFolding(t *testing.T) {
+	t.Parallel()
+
+	az := mustDetector(t, WithCustomPatterns([]string{"^[A-z]$"}, nil, nil))
+	for _, wantMatch := range []string{"a", "A", "z", "Z", "_", "[", "`", "^"} {
+		if !az.IsCrawler(wantMatch) {
+			t.Errorf("^[A-z]$ did not match %q", wantMatch)
+		}
+	}
+	for _, wantMiss := range []string{"@", "{", "K", "ſ"} {
+		if az.IsCrawler(wantMiss) {
+			t.Errorf("^[A-z]$ unexpectedly matched %q", wantMiss)
+		}
+	}
+
+	atZ := mustDetector(t, WithCustomPatterns([]string{"^[@-Z]$"}, nil, nil))
+	for _, wantMatch := range []string{"@", "a", "A", "z", "Z"} {
+		if !atZ.IsCrawler(wantMatch) {
+			t.Errorf("^[@-Z]$ did not match %q", wantMatch)
+		}
+	}
+	for _, wantMiss := range []string{"[", "_", "?", "K"} {
+		if atZ.IsCrawler(wantMiss) {
+			t.Errorf("^[@-Z]$ unexpectedly matched %q", wantMiss)
+		}
+	}
+
+	notA := mustDetector(t, WithCustomPatterns([]string{"^[^A]$"}, nil, nil))
+	for _, wantMatch := range []string{"b", "B", "K", "ſ", "@"} {
+		if !notA.IsCrawler(wantMatch) {
+			t.Errorf("^[^A]$ did not match %q", wantMatch)
+		}
+	}
+	for _, wantMiss := range []string{"a", "A"} {
+		if notA.IsCrawler(wantMiss) {
+			t.Errorf("^[^A]$ unexpectedly matched %q", wantMiss)
+		}
+	}
+
+	km := mustDetector(t, WithCustomPatterns([]string{"^[k-m]$"}, nil, nil))
+	if !km.IsCrawler("k") || !km.IsCrawler("K") || km.IsCrawler("K") {
+		t.Fatal("^[k-m]$ ASCII-only folding failed")
+	}
+	notKM := mustDetector(t, WithCustomPatterns([]string{"^[^k-m]$"}, nil, nil))
+	if !notKM.IsCrawler("K") || notKM.IsCrawler("k") || notKM.IsCrawler("K") {
+		t.Fatal("^[^k-m]$ ASCII-only negation failed")
+	}
+
+	for _, tricky := range []string{`[a-[:upper:]]`, `\QBot[A-Z]\E`, `(?P<bot>ExampleBot)`} {
+		_, err := NewDetector(WithCustomPatterns([]string{tricky}, nil, nil))
+		if err != nil && !errors.Is(err, ErrInvalidPattern) {
+			t.Fatalf("unexpected error for %q: %v", tricky, err)
+		}
+	}
+
+	for _, bad := range []string{"(?i:k)", "(?i:[k-m])", "(?-i:Foo)", "(?-i:[A-Z0-9])"} {
+		if _, err := NewDetector(WithCustomPatterns([]string{bad}, nil, nil)); !errors.Is(err, ErrInvalidPattern) {
+			t.Errorf("pattern %q error = %v, want ErrInvalidPattern", bad, err)
+		}
+	}
+}
+
+func TestCustomExclusionBoundsAndLinearScaling(t *testing.T) {
+	t.Parallel()
+
+	for _, bad := range []string{"a*", "^", "$", "(foo)?", "a|", `\b`, "a.*z", "a|a.*z", "a+", "a{1,}", "a{1,300}"} {
+		if _, err := NewDetector(WithExtraExclusions(bad)); !errors.Is(err, ErrInvalidPattern) {
+			t.Errorf("WithExtraExclusions(%q) error = %v, want ErrInvalidPattern", bad, err)
+		}
+		if _, err := NewDetector(WithCustomPatterns([]string{"bot"}, []string{bad}, nil)); !errors.Is(err, ErrInvalidPattern) {
+			t.Errorf("WithCustomPatterns exclusion %q error = %v, want ErrInvalidPattern", bad, err)
+		}
+	}
+
+	d := mustDetector(t, WithExtraExclusions("skip[0-9]{1,8}", "noise"))
+	if d.IsCrawler("skip12345 noise") {
+		t.Fatal("bounded custom exclusions did not strip tokens")
+	}
+	if !d.IsCrawler("skip12345 Googlebot noise") {
+		t.Fatal("bounded custom exclusions stripped crawler token")
+	}
+
+	// Adversarial inputs near the 16 KiB limit must complete quickly.
+	for _, input := range []string{
+		"CPU iPhone OS " + strings.Repeat("0", DefaultMaxInputBytes-20),
+		strings.Repeat("noise ", DefaultMaxInputBytes/len("noise ")),
+	} {
+		start := time.Now()
+		if _, err := d.Check(input); err != nil {
+			t.Fatalf("Check failed: %v", err)
+		}
+		if elapsed := time.Since(start); elapsed > time.Second {
+			t.Fatalf("exclusion stripping took %v on %d-byte input", elapsed, len(input))
+		}
+	}
+}
+
+func TestHeaderMapFiltersLongKeys(t *testing.T) {
+	t.Parallel()
+	longKey := strings.Repeat("X", DefaultMaxInputBytes*2)
+	res, err := Default().CheckHeaderMap(map[string]string{
+		longKey:      "Googlebot",
+		"User-Agent": "Mozilla/5.0",
+	})
+	if err != nil || res.Crawler {
+		t.Fatalf("CheckHeaderMap with long unrecognized key = %+v, %v", res, err)
+	}
+}
+
 func mustDetector(t *testing.T, opts ...Option) *Detector {
 	t.Helper()
 	d, err := NewDetector(opts...)

@@ -65,8 +65,10 @@ route.Get("/", func(r *web.Request) *web.Response {
 ## Differences from PHP
 
 - **Server fallback.** PHP falls back to `$_SERVER` for nil or empty headers. Go leaves the stored headers empty. Pass `r.Header`, or translate a SAPI map explicitly when replaying a PHP request.
-- **Pattern compilation.** Go's linear-time RE2 engine omits the PCRE guard `(?<![a-z0-9\-_])` when `CompileRegex` joins patterns. `NewDetector` returns `ErrInvalidPattern` for unsupported custom PCRE lookaround or backreferences. Rewrite custom expressions in Go regexp syntax or apply the extra condition in Go.
+- **Header collisions.** PHP resolves keys that normalize to the same header in array insertion order. Because Go map iteration order is randomized, Go sorts candidate keys bytewise and keeps the last key for deterministic results.
+- **Pattern compilation.** Go's linear-time RE2 engine omits the PCRE guard `(?<![a-z0-9\-_])` when `CompileRegex` joins patterns. `NewDetector` folds custom patterns on the parsed `regexp/syntax` tree for ASCII case-insensitive matching, returns `ErrInvalidPattern` for unsupported PCRE lookaround, backreferences, or inline `(?i)` / `(?-i)` flags, and requires custom exclusions to be non-empty with a bounded match length of at most 256 runes.
 - **Input limits.** Go uses configurable limits in place of PHP's PCRE backtracking limit. Defaults are 16,384 agent bytes, 256 header keys, and 64 values per key. Use a fallible check to handle `ErrInputTooLong` or `ErrTooManyHeaders`. `IsCrawler` returns false on rejected input. See [Configuration](configuration.md#detector-options).
+- **Laravel service and facade.** PHP registers a mutable, request-initialized container singleton under `CrawlerDetect::class` and the `LaravelCrawlerDetect` alias, and the `Crawler` facade forwards `setUserAgent` and `setHttpHeaders` to it. Go registers a typed, immutable `*Service` via `laravel.Package` and reads facade getters (`GetMatches`, `GetUserAgent`) from the request-scoped session. Call `ForRequest(r)` when a handler needs per-request mutation. `BlockCrawlers` is a Go extension not present in `jaybizzle/laravel-crawler-detect` v2.1.0.
 
 ## Migration traps
 

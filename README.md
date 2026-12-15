@@ -44,7 +44,7 @@ Follows [jaybizzle/crawler-detect](https://github.com/JayBizzle/Crawler-Detect) 
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
-| full | 20 | 17 | 3 | 0 | 101 | 2026-12-15 |
+| full | 20 | 15 | 5 | 0 | 101 | 2026-12-15 |
 
 Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/laravel-go-crawler-detect/blob/main/parity.toml), with the tests that cover it or the reason it differs.
 <!-- /kit:parity -->
@@ -52,8 +52,10 @@ Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/larav
 ## Differences from PHP
 
 - **Server fallback.** Passing nil or an empty header map clears stored headers. Go has no `$_SERVER` superglobal, so pass request headers explicitly.
-- **Pattern compilation.** Go's linear-time RE2 engine needs no `(?<![a-z0-9\-_])` backtracking guard in `CompileRegex`. `NewDetector` rejects unsupported custom PCRE syntax such as lookaround and backreferences with `ErrInvalidPattern`.
+- **Header collisions.** When multiple keys in a header map normalize to the same canonical header name, Go selects the last key in bytewise sort order rather than PHP's array insertion order because Go map iteration is randomized.
+- **Pattern compilation.** Go's linear-time RE2 engine needs no `(?<![a-z0-9\-_])` backtracking guard in `CompileRegex`. `NewDetector` rewrites custom patterns through Go's `regexp/syntax` AST for ASCII case-insensitive matching, rejects unsupported custom PCRE syntax and inline `(?i)` / `(?-i)` flags with `ErrInvalidPattern`, and requires custom exclusions to be non-empty with a bounded maximum match length (256 runes).
 - **Input limits.** Instead of PCRE backtracking limits, Go bounds agent bytes, header keys, and values per key. Defaults are 16,384 bytes, 256 keys, and 64 values per key. Fallible checks report `ErrInputTooLong` or `ErrTooManyHeaders`. `IsCrawler` returns false for rejected input.
+- **Laravel service and facade.** Go registers a typed, immutable `Service` through `laravel.Package` instead of a mutable request-initialized container singleton with string alias and `setUserAgent` / `setHttpHeaders` facade methods. Use `ForRequest(r)` for per-request mutation. `BlockCrawlers` is a Go extension beyond `jaybizzle/laravel-crawler-detect` v2.1.0.
 
 ## Installation and configuration
 
@@ -68,7 +70,7 @@ See the [configuration guide](docs/configuration.md) for detector options, Larav
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-38 tests · 101 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
+43 tests · 101 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

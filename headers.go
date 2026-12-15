@@ -80,9 +80,12 @@ func (d *Detector) headerMapValues(headers map[string]string) (map[string][]stri
 	if len(headers) > d.maxHeaders {
 		return nil, ErrTooManyHeaders
 	}
-	values := make(map[string][]string, len(headers))
+	values := make(map[string][]string)
+	maxKeyLen := d.maxHeaderLength + len(sapiPrefix)
 	for key, value := range headers {
-		values[key] = []string{value}
+		if len(key) <= maxKeyLen {
+			values[key] = []string{value}
+		}
 	}
 	return values, nil
 }

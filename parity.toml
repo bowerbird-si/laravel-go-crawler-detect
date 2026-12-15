@@ -62,6 +62,7 @@ status = "covered"
 core = true
 tests = [
   "conformance_core_test.go::TestStateFixturesMatchPHP",
+  "crawlerdetect_test.go::TestSession",
   "testdata/conformance/state.json#state-matches-reset-across-calls",
 ]
 
@@ -84,6 +85,7 @@ status = "covered"
 core = true
 tests = [
   "conformance_core_test.go::TestHeadersFixturesMatchPHP",
+  "crawlerdetect_test.go::TestCheckHeaders",
   "testdata/conformance/headers.json#headers-psr7-array-values",
   "testdata/conformance/headers.json#headers-psr7-multi-value-joined",
   "testdata/conformance/headers.json#headers-scalar-lowercase-dashed",
@@ -130,6 +132,8 @@ status = "covered"
 core = true
 tests = [
   "conformance_core_test.go::TestDetectionFixturesMatchPHP",
+  "crawlerdetect_test.go::TestFixtureData",
+  "crawlerdetect_test.go::TestCustomExclusionBoundsAndLinearScaling",
   "testdata/conformance/detection.json#detect-exclusion-cubot",
   "testdata/conformance/detection.json#detect-exclusion-ipod",
   "testdata/conformance/detection.json#detect-only-excluded-tokens",
@@ -189,10 +193,12 @@ id = "crawler_detect.compile_regex"
 upstream = "CrawlerDetect::compileRegex(array $patterns)"
 status = "diverged"
 core = false
-reason = "Go's linear-time RE2 engine lacks PCRE lookaround and backreferences, so CompileRegex omits PHP's (?<![a-z0-9\\-_]) backtracking guard and NewDetector rejects unsupported custom PCRE syntax with ErrInvalidPattern."
+reason = "Go's linear-time RE2 engine lacks PCRE lookaround and backreferences, so CompileRegex omits PHP's (?<![a-z0-9\\-_]) backtracking guard, NewDetector rejects unsupported custom PCRE syntax and inline (?i)/(?-i) flags with ErrInvalidPattern, and custom exclusions must be non-empty with bounded match length."
 tests = [
   "conformance_core_test.go::TestStateFixturesMatchPHP",
   "conformance_core_test.go::TestCustomPCREPatternsRejected",
+  "crawlerdetect_test.go::TestCustomPatternASTFolding",
+  "crawlerdetect_test.go::TestCustomExclusionBoundsAndLinearScaling",
   "testdata/conformance/state.json#state-compile-regex-basic",
   "testdata/conformance/state.json#state-compile-regex-open-prefix",
 ]
@@ -213,8 +219,9 @@ tests = [
 [[ability]]
 id = "laravel.service_provider"
 upstream = "LaravelCrawlerDetectServiceProvider registers CrawlerDetect singleton and alias"
-status = "covered"
+status = "diverged"
 core = true
+reason = "Go registers a typed, immutable Service through laravel.Package without PHP's string container alias or mutable request-initialized singleton; use ForRequest(r) for per-request mutable sessions."
 tests = [
   "laravelcrawlerdetect/conformance_test.go::TestLaravelFixturesMatchPHP",
   "laravelcrawlerdetect/laravelcrawlerdetect_test.go::TestRegistrationAndConfiguration",
@@ -224,10 +231,12 @@ tests = [
 [[ability]]
 id = "laravel.facade"
 upstream = "LaravelCrawlerDetect facade (Crawler alias) exposes detection methods"
-status = "covered"
+status = "diverged"
 core = true
+reason = "Go facade helpers read GetMatches and GetUserAgent from the request-scoped session instead of mutating a global singleton with SetUserAgent or SetHTTPHeaders; call ForRequest(r) when per-request mutation is needed."
 tests = [
   "laravelcrawlerdetect/conformance_test.go::TestLaravelFixturesMatchPHP",
+  "laravelcrawlerdetect/laravelcrawlerdetect_test.go::TestFacadeAgentsAndFallback",
   "testdata/conformance/laravel.json#laravel-provider-singleton-and-facade-crawler",
   "testdata/conformance/laravel.json#laravel-provider-facade-browser-with-override",
 ]
@@ -239,6 +248,8 @@ status = "covered"
 core = true
 tests = [
   "laravelcrawlerdetect/conformance_test.go::TestLaravelFixturesMatchPHP",
+  "laravelcrawlerdetect/laravelcrawlerdetect_test.go::TestRouteMiddlewarePreservesSessionAcrossDerivedContext",
+  "laravelcrawlerdetect/laravelcrawlerdetect_test.go::TestRoutedChildRequestDoesNotInheritParentSession",
   "testdata/conformance/laravel.json#laravel-request-macros-scoped-and-isolated",
   "testdata/conformance/laravel.json#laravel-request-macros-from-header",
 ]

@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/bowerbird-si/laravel-go-crawler-detect"
+	laravel "go.laravel.com"
 	"go.laravel.com/web"
 )
 
@@ -19,9 +20,32 @@ type Middleware struct {
 
 type requestKey struct{}
 
+// unitToken identifies one Laravel unit of work (each incoming HTTP request
+// created by go.laravel.com/web). Every Kernel.request attaches a fresh scope
+// unit, while derived contexts within the same request (including timed route
+// pipelines and handler context.WithCancel wrappers) share the same token.
+type unitToken struct{ _ byte }
+
+var unitTokenOnce = laravel.Once(func(context.Context) (*unitToken, error) {
+	return new(unitToken), nil
+})
+
+func currentUnitToken(ctx context.Context) (tok *unitToken) {
+	if ctx == nil {
+		return nil
+	}
+	defer func() {
+		if recover() != nil {
+			tok = nil
+		}
+	}()
+	tok, _ = unitTokenOnce(context.WithoutCancel(ctx))
+	return tok
+}
+
 type requestScope struct {
-	done   <-chan struct{}
-	global bool
+	token *unitToken
+	done  <-chan struct{}
 
 	sessions sync.Map // *crawlerdetect.Detector -> func() *requestSession
 }
@@ -56,21 +80,27 @@ func stateFrom(ctx context.Context) *requestState {
 		return nil
 	}
 	state, _ := ctx.Value(requestKey{}).(*requestState)
-	return state
+	if state == nil {
+		return nil
+	}
+	tok := currentUnitToken(ctx)
+	if state.scope.token != nil || tok != nil {
+		if state.scope.token != tok {
+			return nil
+		}
+		return state
+	}
+	if state.scope.done != nil && state.scope.done == ctx.Done() {
+		return state
+	}
+	return nil
 }
 
 func stateForRequest(r *web.Request) *requestState {
 	if r == nil || r.Request == nil {
 		return nil
 	}
-	state := stateFrom(r.Context())
-	// Laravel gives the timed route pipeline a child cancellation context.
-	// Its route has been matched by then, while global middleware runs
-	// before routing and sees a fresh Done channel per incoming request.
-	if state != nil && (state.scope.done == r.Done() || state.scope.global && r.Route().URI != "") {
-		return state
-	}
-	return nil
+	return stateFrom(r.Context())
 }
 
 func (s *requestState) withDetector(r *web.Request, d *crawlerdetect.Detector) *web.Request {
@@ -93,7 +123,7 @@ func (m Middleware) Handle(r *web.Request, next web.Next) *web.Response {
 		return next(state.withDetector(r, d))
 	}
 	state = &requestState{
-		scope:    &requestScope{done: r.Done(), global: r.Route().URI == ""},
+		scope:    &requestScope{token: currentUnitToken(r.Context()), done: r.Done()},
 		detector: d,
 		headers:  r.Header,
 	}

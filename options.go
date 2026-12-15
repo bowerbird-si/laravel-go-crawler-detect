@@ -57,9 +57,10 @@ func WithExtraCrawlers(patterns ...string) Option {
 	return appendEntries(patterns, func(c *config) *[]string { return &c.crawlers }, validatePattern)
 }
 
-// WithExtraExclusions appends signatures to the CrawlerDetect exclusion fixtures.
+// WithExtraExclusions appends bounded, non-empty RE2 signatures to the
+// CrawlerDetect exclusion fixtures.
 func WithExtraExclusions(patterns ...string) Option {
-	return appendEntries(patterns, func(c *config) *[]string { return &c.exclusions }, validatePattern)
+	return appendEntries(patterns, func(c *config) *[]string { return &c.exclusions }, validateExclusion)
 }
 
 // WithExtraHeaders appends recognized names to CrawlerDetect::getUaHttpHeaders().
@@ -102,7 +103,7 @@ func WithCustomPatterns(crawlers, exclusions, headers []string) Option {
 		validate func(string) error
 	}{
 		{crawlers, validatePattern},
-		{exclusions, validatePattern},
+		{exclusions, validateExclusion},
 		{headers, validateHeader},
 	} {
 		if err := validateEntries(list.entries, list.validate); err != nil {
@@ -143,6 +144,13 @@ func validatePattern(pattern string) error {
 	}
 	_, err := preparePattern(pattern)
 	return err
+}
+
+func validateExclusion(pattern string) error {
+	if err := validatePattern(pattern); err != nil {
+		return err
+	}
+	return validateCustomExclusion(pattern)
 }
 
 func validateHeader(header string) error {

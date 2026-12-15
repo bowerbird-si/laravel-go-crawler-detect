@@ -300,6 +300,90 @@ func TestMiddlewareDefersHeaderDerivationAndMatching(t *testing.T) {
 	})
 }
 
+func TestRouteMiddlewarePreservesSessionAcrossDerivedContext(t *testing.T) {
+	t.Parallel()
+	opts := options(nil, laravelcrawlerdetect.New(func(cfg *laravelcrawlerdetect.Config) {
+		cfg.AttachGlobal = false
+	}))
+	opts.Routes.Bare = func(route *routing.Router, _ *config.Config) {
+		route.Get("/derived", func(r *web.Request) *web.Response {
+			if !laravelcrawlerdetect.RequestIsCrawler(r, botAgent) {
+				return web.Text("initial match failed").WithStatus(500)
+			}
+			first, err := laravelcrawlerdetect.ForRequest(r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			ctx, cancel := context.WithCancel(r.Context())
+			defer cancel()
+			wrapped := r.WithContext(ctx)
+			second, err := laravelcrawlerdetect.ForRequest(wrapped)
+			if err != nil || second != first {
+				return web.Text("derived context lost session identity").WithStatus(500)
+			}
+			if laravelcrawlerdetect.GetMatches(wrapped) != "Googlebot" ||
+				laravelcrawlerdetect.GetMatches(wrapped.Context()) != "Googlebot" {
+				return web.Text("derived context lost match state").WithStatus(500)
+			}
+			return web.Text("ok")
+		}).Middleware(laravelcrawlerdetect.Middleware{})
+	}
+	app := boot(t, opts)
+	rec := get(app, "/derived", http.Header{"User-Agent": {humanAgent}})
+	if rec.Code != http.StatusOK || rec.Body.String() != "ok" {
+		t.Fatalf("derived context response = %d %q", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRoutedChildRequestDoesNotInheritParentSession(t *testing.T) {
+	t.Parallel()
+	// Child app with AttachGlobal=false exercises routed dispatch where child
+	// middleware does not overwrite an inherited context value.
+	childOpts := options(nil, laravelcrawlerdetect.New(func(cfg *laravelcrawlerdetect.Config) {
+		cfg.AttachGlobal = false
+	}))
+	childOpts.Routes.Bare = func(route *routing.Router, _ *config.Config) {
+		route.Get("/child", func(r *web.Request) *web.Response {
+			if laravelcrawlerdetect.RequestIsCrawler(r) ||
+				laravelcrawlerdetect.IsCrawler(r.Context()) ||
+				laravelcrawlerdetect.GetMatches(r) != "" ||
+				laravelcrawlerdetect.GetMatches(r.Context()) != "" ||
+				laravelcrawlerdetect.GetUserAgent(r.Context()) != "" {
+				return web.Text("routed child inherited parent session").WithStatus(500)
+			}
+			return web.Text("child-ok")
+		})
+	}
+	childApp := boot(t, childOpts)
+
+	parentOpts := options(nil, laravelcrawlerdetect.New())
+	parentOpts.Routes.Bare = func(route *routing.Router, _ *config.Config) {
+		route.Get("/parent", func(r *web.Request) *web.Response {
+			parentSession, err := laravelcrawlerdetect.ForRequest(r)
+			if err != nil || !laravelcrawlerdetect.RequestIsCrawler(r) || laravelcrawlerdetect.GetMatches(r) != "Googlebot" {
+				return web.Text("parent setup failed").WithStatus(500)
+			}
+			childReq := httptest.NewRequestWithContext(r.Context(), http.MethodGet, "/child", nil)
+			childReq.Header.Set("User-Agent", humanAgent)
+			childRec := httptest.NewRecorder()
+			childApp.ServeHTTP(childRec, childReq)
+			if childRec.Code != http.StatusOK || childRec.Body.String() != "child-ok" {
+				return web.Text("child failed: " + childRec.Body.String()).WithStatus(500)
+			}
+			after, err := laravelcrawlerdetect.ForRequest(r)
+			if err != nil || after != parentSession || laravelcrawlerdetect.GetMatches(r) != "Googlebot" {
+				return web.Text("parent session changed after child dispatch").WithStatus(500)
+			}
+			return web.Text("parent-ok")
+		})
+	}
+	parentApp := boot(t, parentOpts)
+	rec := get(parentApp, "/parent", http.Header{"User-Agent": {botAgent}})
+	if rec.Code != http.StatusOK || rec.Body.String() != "parent-ok" {
+		t.Fatalf("parent response = %d %q", rec.Code, rec.Body.String())
+	}
+}
+
 func TestConcurrentFirstAccessOnOneRequest(t *testing.T) {
 	t.Parallel()
 	r := web.NewRequest(httptest.NewRequest(http.MethodGet, "/", nil))
