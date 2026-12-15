@@ -1,0 +1,4 @@
+go test fuzz v1
+string("(?P<Keep>\\p{Lu})\\Q[A-Z]\\E")
+string("\\W+")
+string("É[a-z]")

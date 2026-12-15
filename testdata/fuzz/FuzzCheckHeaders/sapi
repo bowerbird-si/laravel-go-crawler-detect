@@ -1,0 +1,4 @@
+go test fuzz v1
+string("Http_User_Agent")
+string("browser\x00Googlebot")
+string("browser")

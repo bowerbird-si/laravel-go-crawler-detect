@@ -66,10 +66,13 @@ See the [guide](https://github.com/bowerbird-si/laravel-go-crawler-detect/blob/m
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-2 tests · 0 PHP fixtures (counted by `kit readme`)
+17 tests · 0 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
+## Related packages
+
+- [`laravel-rust-crawler-detect`](https://github.com/bowerbird-si/laravel-rust-crawler-detect): the Rust version of this package.
 <!-- /kit:related -->
 
 ## Contributing
