@@ -2,7 +2,7 @@
 
 Install the module, check a user-agent string in a Go program, then use the same detection rules in a Laravel for Go route.
 
-Use Go 1.27 or later. The core uses the Go standard library. The adapter is tested with Laravel for Go v0.4.0.
+Use Go 1.27 or later. The core uses the Go standard library. The adapter is tested with Laravel for Go v0.5.0.
 
 ## Install
 

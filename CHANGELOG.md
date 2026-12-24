@@ -6,6 +6,94 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+Requires `go.laravel.com` v0.5.0 (was v0.4.0).
+
+Follows `jaybizzle/crawler-detect` `dev-master` (commit
+`0a5100bf`, unreleased after v1.4.3) and `jaybizzle/laravel-crawler-detect` v2.1.0.
+
+### Changed
+
+- **Breaking:** Follows `jaybizzle/crawler-detect` master commit `0a5100bf` (after v1.4.3) with
+  1,741 upstream crawler patterns (was 1,489), 72 exclusions (was 53), and updated AI-agent,
+  security-scanner, monitor, feed-reader, and false-positive rules. Detection output changes for
+  added and removed patterns; the catch-all no longer matches `cron`.
+- **Breaking:** Exclusions are replaced with a single space together with the whitespace around
+  them instead of removed (upstream #666), so stripping cannot join neighbouring tokens into a match
+  or move a token to an anchor at the start of the string. A blank result after PHP `trim` returns
+  `false`. Custom exclusions behave the same way.
+- **Breaking:** `SetHTTPHeaders` rebuilds a user agent derived from headers unless one was set
+  explicitly through `NewWithHeaders` or `SetUserAgent` (upstream #678). Calling
+  `SetUserAgent(nil)` makes the user agent follow headers again.
+- **Breaking:** requires `go.laravel.com` v0.5.0 (was v0.4.0).
+
+### Added
+
+- Parity cases for exclusion spacing, explicit user-agent preservation across header replacement,
+  and new AI-agent, scanner, monitor, and false-positive patterns (122 fixture cases total).
+- A "Questions and help" contact, `SUPPORT.md` and a community badge, from package kit v0.3.31.
+
+### Migration from 0.2
+
+If you replaced headers and expected the previous user agent to remain, make the fixed agent
+explicit, or let the session follow the new headers.
+
+Before:
+
+```go
+session, err := crawlerdetect.NewWithHeaders(map[string][]string{"User-Agent": {"Googlebot/2.1"}}, nil)
+if err != nil {
+	panic(err)
+}
+err = session.SetHTTPHeaders(map[string][]string{"User-Agent": {"Mozilla/5.0 Firefox/130.0"}})
+fmt.Printf("%q\n", session.GetUserAgent()) // "Googlebot/2.1 "
+```
+
+After:
+
+```go
+session, err := crawlerdetect.NewWithHeaders(map[string][]string{"User-Agent": {"Googlebot/2.1"}}, nil)
+if err != nil {
+	panic(err)
+}
+fixed := "Googlebot/2.1"
+session.SetUserAgent(&fixed)
+err = session.SetHTTPHeaders(map[string][]string{"User-Agent": {"Mozilla/5.0 Firefox/130.0"}})
+fmt.Printf("%q\n", session.GetUserAgent()) // "Googlebot/2.1"
+```
+
+A custom exclusion at the start of a user agent now leaves a leading space, so an anchored custom
+crawler pattern such as `^indexer` no longer matches a token that only appeared after the exclusion.
+
+Update both dependencies if you use the Laravel adapter. Before, your application's `go.mod`
+listed:
+
+```go
+require (
+    github.com/bowerbird-si/laravel-go-crawler-detect v0.2.0
+    go.laravel.com v0.4.0
+)
+```
+
+Update both dependencies:
+
+```sh
+go get go.laravel.com@v0.5.0 github.com/bowerbird-si/laravel-go-crawler-detect@v0.3.0
+go mod tidy
+```
+
+After, your `go.mod` should list:
+
+```go
+require (
+    github.com/bowerbird-si/laravel-go-crawler-detect v0.3.0
+    go.laravel.com v0.5.0
+)
+```
+
+No package API changes are needed.
+
 ## [0.2.0] - 2026-12-17
 
 Requires `go.laravel.com` v0.4.0 (was v0.3.0).
