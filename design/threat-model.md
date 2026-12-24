@@ -26,6 +26,14 @@ Custom exclusions are validated on the parsed `regexp/syntax` tree to be
 non-empty with a bounded maximum match length (256 runes), preventing quadratic
 restart behavior across repeated `FindAllStringIndex` calls.
 
+Before matching, the agent is trimmed with PHP's trim set and each run of
+exclusions, together with the whitespace around it, is replaced by one space.
+One `FindAllStringIndex` pass over the folded input finds every run, and the
+whitespace a run absorbs is part of the bounded input, so replacement stays
+linear in the input length. The result is not trimmed again, as in PHP: the
+space keeps neighbouring tokens apart and leaves anchors in place, and a blank
+result ends the check without matching.
+
 The detector checks direct inputs against a 16 KiB default limit before
 lowercasing, stripping exclusions, or running any regexp. Header processing
 checks the number of keys and the number of values per key before joining any
@@ -59,7 +67,7 @@ headers from several sources should control which sources may supply these keys.
 
 ASCII case folding keeps Unicode lookalikes distinct from ASCII signatures.
 Bundled pattern groups use byte-wise wildcard matching as in PHP. Pattern
-groups with custom expressions use Go regexp rune semantics. Exclusion stripping retains the original case of the remaining bytes. The
+groups with custom expressions use Go regexp rune semantics. Exclusion replacement retains the original case of the remaining bytes. The
 reported match and user agent contain caller-supplied text. Apply ordinary
 output escaping and avoid including raw headers in logs unless needed.
 
@@ -70,8 +78,10 @@ accessors return copies of signature or header slices. CrawlerDetect stores
 headers, a user agent, and the most recent result for one request. Create a fresh
 session per request and synchronize access if a session is shared across
 goroutines. Each detection replaces the previous match and error, including on
-rejected inputs. A failed header setter leaves the previous configuration in
-place, and callers must handle its error before continuing.
+rejected inputs. A header setter rebuilds a user agent derived from headers and
+keeps an explicit one, and it checks the derived agent against the input limit
+before storing anything. A failed header setter leaves the previous
+configuration in place, and callers must handle its error before continuing.
 
 ## Laravel adapter
 

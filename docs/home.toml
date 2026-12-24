@@ -1,5 +1,5 @@
 tagline = "Detect crawlers from user agents and request headers in Go."
-lead = "Check explicit user agents in any Go service or classify Laravel for Go requests through a service provider and middleware. Inspect the matching token, limit header processing, and compare behavior with 101 PHP-generated fixtures."
+lead = "Check explicit user agents in any Go service or classify Laravel for Go requests through a service provider and middleware. Inspect the matching token, limit header processing, and compare behavior with 122 PHP-generated fixtures."
 install = "go get github.com/bowerbird-si/laravel-go-crawler-detect"
 
 [[feature]]
@@ -24,7 +24,7 @@ text = "Add recognized headers, crawler signatures, and exclusions at applicatio
 
 [[feature]]
 title = "PHP fixture coverage"
-text = "101 fixtures cover standalone detection, header normalization, session behavior, and Laravel helpers."
+text = "122 fixtures cover standalone detection, header normalization, session behavior, and Laravel helpers."
 
 [[example]]
 title = "Check a user agent"

@@ -3,7 +3,7 @@
         "generator": "conformance/php/generate.php",
         "php": "8.5.12",
         "packages": {
-            "jaybizzle/crawler-detect": "v1.4.3",
+            "jaybizzle/crawler-detect": "dev-master",
             "jaybizzle/laravel-crawler-detect": "v2.1.0",
             "laravel/framework": "v13.46.0",
             "symfony/http-foundation": "v8.2.1"
@@ -152,6 +152,40 @@
             }
         },
         {
+            "id": "state-zero-explicit-agent-falls-back-to-stored",
+            "in": {
+                "id": "state-zero-explicit-agent-falls-back-to-stored",
+                "fn": "sequence",
+                "ctor_user_agent": "Googlebot/2.1",
+                "steps": [
+                    {
+                        "op": "is_crawler",
+                        "user_agent": "0"
+                    },
+                    {
+                        "op": "is_crawler",
+                        "user_agent": "00"
+                    }
+                ]
+            },
+            "out": {
+                "steps": [
+                    {
+                        "op": "is_crawler",
+                        "is_crawler": true,
+                        "matches": "Googlebot",
+                        "user_agent": "Googlebot/2.1"
+                    },
+                    {
+                        "op": "is_crawler",
+                        "is_crawler": false,
+                        "matches": null,
+                        "user_agent": "Googlebot/2.1"
+                    }
+                ]
+            }
+        },
+        {
             "id": "state-set-headers-and-rebuild-user-agent",
             "in": {
                 "id": "state-set-headers-and-rebuild-user-agent",
@@ -198,13 +232,13 @@
                     },
                     {
                         "op": "set_http_headers",
-                        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0.0.0 Safari/537.36 "
+                        "user_agent": "Googlebot/2.1 "
                     },
                     {
                         "op": "is_crawler",
-                        "is_crawler": false,
-                        "matches": null,
-                        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0.0.0 Safari/537.36 "
+                        "is_crawler": true,
+                        "matches": "Googlebot",
+                        "user_agent": "Googlebot/2.1 "
                     },
                     {
                         "op": "set_user_agent",
@@ -257,6 +291,159 @@
             },
             "out": {
                 "compiled": "(?:Googlebot|(?<![a-z0-9\\-_])[a-z0-9\\-_]*(bot|spider))"
+            }
+        },
+        {
+            "id": "state-set-http-headers-refreshes-user-agent",
+            "in": {
+                "id": "state-set-http-headers-refreshes-user-agent",
+                "fn": "sequence",
+                "headers": {
+                    "User-Agent": "Googlebot/2.1"
+                },
+                "steps": [
+                    {
+                        "op": "is_crawler"
+                    },
+                    {
+                        "op": "set_http_headers",
+                        "headers": {
+                            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0"
+                        }
+                    },
+                    {
+                        "op": "is_crawler"
+                    }
+                ]
+            },
+            "out": {
+                "steps": [
+                    {
+                        "op": "is_crawler",
+                        "is_crawler": true,
+                        "matches": "Googlebot",
+                        "user_agent": "Googlebot/2.1 "
+                    },
+                    {
+                        "op": "set_http_headers",
+                        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0 "
+                    },
+                    {
+                        "op": "is_crawler",
+                        "is_crawler": false,
+                        "matches": null,
+                        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0 "
+                    }
+                ]
+            }
+        },
+        {
+            "id": "state-set-http-headers-keeps-explicit-user-agent",
+            "in": {
+                "id": "state-set-http-headers-keeps-explicit-user-agent",
+                "fn": "sequence",
+                "headers": {
+                    "User-Agent": "Googlebot/2.1"
+                },
+                "ctor_user_agent": "curl/8.4.0",
+                "steps": [
+                    {
+                        "op": "set_http_headers",
+                        "headers": {
+                            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0"
+                        }
+                    },
+                    {
+                        "op": "is_crawler"
+                    },
+                    {
+                        "op": "set_user_agent",
+                        "user_agent": "Wget/1.21"
+                    },
+                    {
+                        "op": "set_http_headers",
+                        "headers": {
+                            "User-Agent": "Googlebot/2.1"
+                        }
+                    },
+                    {
+                        "op": "is_crawler"
+                    }
+                ]
+            },
+            "out": {
+                "steps": [
+                    {
+                        "op": "set_http_headers",
+                        "user_agent": "curl/8.4.0"
+                    },
+                    {
+                        "op": "is_crawler",
+                        "is_crawler": true,
+                        "matches": "curl",
+                        "user_agent": "curl/8.4.0"
+                    },
+                    {
+                        "op": "set_user_agent",
+                        "returned": "Wget/1.21",
+                        "user_agent": "Wget/1.21"
+                    },
+                    {
+                        "op": "set_http_headers",
+                        "user_agent": "Wget/1.21"
+                    },
+                    {
+                        "op": "is_crawler",
+                        "is_crawler": true,
+                        "matches": "Wget",
+                        "user_agent": "Wget/1.21"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "state-set-user-agent-null-resumes-following-headers",
+            "in": {
+                "id": "state-set-user-agent-null-resumes-following-headers",
+                "fn": "sequence",
+                "headers": {
+                    "User-Agent": "Googlebot/2.1"
+                },
+                "ctor_user_agent": "curl/8.4.0",
+                "steps": [
+                    {
+                        "op": "set_user_agent",
+                        "user_agent": null
+                    },
+                    {
+                        "op": "set_http_headers",
+                        "headers": {
+                            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0"
+                        }
+                    },
+                    {
+                        "op": "is_crawler"
+                    }
+                ]
+            },
+            "out": {
+                "steps": [
+                    {
+                        "op": "set_user_agent",
+                        "returned": "Googlebot/2.1 ",
+                        "user_agent": "Googlebot/2.1 "
+                    },
+                    {
+                        "op": "set_http_headers",
+                        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0 "
+                    },
+                    {
+                        "op": "is_crawler",
+                        "is_crawler": false,
+                        "matches": null,
+                        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0 "
+                    }
+                ]
             }
         }
     ]

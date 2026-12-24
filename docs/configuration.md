@@ -12,13 +12,17 @@ Pass options to `crawlerdetect.NewDetector`. For a stateful check, call `NewSess
 | `WithMaxHeaders(n)` | 256 header keys, including unrecognized keys |
 | `WithMaxHeaderValues(n)` | 64 values per header key, including unrecognized keys |
 | `WithExtraCrawlers(patterns...)` | Append crawler signatures to the bundled list |
-| `WithExtraExclusions(patterns...)` | Append patterns to remove from the agent before detection |
+| `WithExtraExclusions(patterns...)` | Append patterns whose matches are replaced with one space before detection |
 | `WithExtraHeaders(names...)` | Append recognized names after the 11 bundled headers |
 | `WithCustomPatterns(crawlers, exclusions, headers)` | Replace all three lists. Apply any extra-list options after this option to extend the replacement lists |
 
 Use positive values for all three request limits. Fallible checks report `ErrInputTooLong` when the agent exceeds the byte limit and `ErrTooManyHeaders` for header key or value count limits. Use `errors.Is` to inspect these errors. The boolean helpers return `false` for rejected input. A session's `LastError()` returns the error from its latest `IsCrawler` call.
 
 Custom patterns use Go regexp (RE2) syntax rewritten on the parsed syntax tree for ASCII case-insensitive matching. Inline `(?i)` and `(?-i)` flags, lookaround, and backreferences are rejected with `ErrInvalidPattern`. Custom exclusions must also be non-empty and have a bounded maximum match length of 256 runes (no `*`, `+`, or unbounded `{m,}` quantifiers) so repeated stripping stays linear in input size. Use trusted patterns and header names. The custom lists permit 256 total entries with at most 1,024 bytes per entry. Invalid names, limits, or list counts return `ErrInvalidConfig`.
+
+Exclusions follow PHP's `isCrawler()`. The agent is trimmed, then each run of exclusions and the whitespace around it becomes one space. The result is not trimmed again, so an exclusion at the start leaves a leading space: with `^internal-indexer` as a crawler pattern and `noise` as an exclusion, `internal-indexer/1.0 noise` is a crawler and `noise internal-indexer/1.0` is not.
+
+For the session API, see [Replace headers in a session](migrating-from-php.md#replace-headers-in-a-session).
 
 ## Laravel environment and Config
 

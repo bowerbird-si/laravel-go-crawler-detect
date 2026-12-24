@@ -23,6 +23,9 @@ const (
 	// DefaultMaxPatternLength is the maximum byte length of a custom signature,
 	// exclusion, or header name.
 	DefaultMaxPatternLength = 1024
+
+	// phpTrim lists the bytes PHP's trim() removes from a user agent.
+	phpTrim = " \t\n\r\x00\x0b"
 )
 
 // Crawlers returns the bundled signatures, like PHP's Crawlers::getAll().
@@ -82,14 +85,16 @@ var defaultDetector = sync.OnceValue(func() *Detector {
 func Default() *Detector { return defaultDetector() }
 
 // Check evaluates a user agent using PHP's CrawlerDetect::isCrawler() matching
-// rules. It returns ErrInputTooLong when the input exceeds MaxInputBytes.
+// rules: the input is trimmed, each run of exclusions and the whitespace around
+// it becomes one space, and a blank result is not a crawler. It returns
+// ErrInputTooLong when the input exceeds MaxInputBytes.
 func (d *Detector) Check(userAgent string) (Result, error) {
 	if len(userAgent) > d.maxInputBytes {
 		return Result{}, ErrInputTooLong
 	}
 	result := Result{UserAgent: userAgent}
-	agent := strings.Trim(d.stripExclusions(userAgent), " \t\n\r\x00\x0b")
-	if agent == "" {
+	agent := d.stripExclusions(strings.Trim(userAgent, phpTrim))
+	if strings.Trim(agent, phpTrim) == "" {
 		return result, nil
 	}
 

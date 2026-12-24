@@ -6,13 +6,14 @@ import "net/http"
 // state for one request. Synchronize access if sharing a session across
 // goroutines, or use Detector for concurrent checks.
 type CrawlerDetect struct {
-	detector    *Detector
-	headerAgent string
-	userAgent   string
-	hasAgent    bool
-	match       string
-	matched     bool
-	lastError   error
+	detector      *Detector
+	headerAgent   string
+	userAgent     string
+	explicitAgent bool
+	hasAgent      bool
+	match         string
+	matched       bool
+	lastError     error
 }
 
 // New creates a session like PHP's CrawlerDetect::__construct(), with an unset
@@ -27,7 +28,8 @@ func New(opts ...Option) (*CrawlerDetect, error) {
 
 // NewWithHeaders sets headers and an optional explicit user agent as PHP's
 // CrawlerDetect::__construct($headers, $userAgent) does. Nil derives the user
-// agent from headers. Explicit user agents are size-checked when evaluated.
+// agent from headers. The headers must pass the detector's limits even when
+// userAgent is not nil; an explicit user agent is size-checked when evaluated.
 func NewWithHeaders(headers map[string][]string, userAgent *string, opts ...Option) (*CrawlerDetect, error) {
 	session, err := New(opts...)
 	if err != nil {
@@ -45,14 +47,18 @@ func NewWithHeaders(headers map[string][]string, userAgent *string, opts ...Opti
 func (d *Detector) NewSession() *CrawlerDetect { return &CrawlerDetect{detector: d} }
 
 // SetHTTPHeaders sets the request headers, like PHP's CrawlerDetect::setHttpHeaders().
-// Call SetUserAgent(nil) to derive the user agent from them. If validation
-// fails, the previously stored headers are retained.
+// A user agent derived from headers is rebuilt from the new headers. One set
+// explicitly with NewWithHeaders or SetUserAgent is kept until SetUserAgent(nil).
+// If validation fails, the previously stored headers and user agent are retained.
 func (c *CrawlerDetect) SetHTTPHeaders(headers map[string][]string) error {
 	userAgent, err := c.detector.headerUserAgent(headers)
 	if err != nil {
 		return err
 	}
 	c.headerAgent = userAgent
+	if !c.explicitAgent {
+		c.userAgent, c.hasAgent = userAgent, userAgent != ""
+	}
 	return nil
 }
 
@@ -70,10 +76,13 @@ func (c *CrawlerDetect) SetHeaderMap(headers map[string]string) error {
 	return c.SetHTTPHeaders(values)
 }
 
-// SetUserAgent stores an explicit user agent or derives one from headers for
-// nil, like PHP's CrawlerDetect::setUserAgent(). With nil and no matching
-// header names, it leaves the user agent unset.
+// SetUserAgent stores an explicit user agent, or with nil derives one from the
+// stored headers, like PHP's CrawlerDetect::setUserAgent(). A derived agent
+// follows later SetHTTPHeaders calls; an explicit one does not, until it is
+// cleared with nil. With nil and no matching header names, the user agent is
+// left unset.
 func (c *CrawlerDetect) SetUserAgent(userAgent *string) string {
+	c.explicitAgent = userAgent != nil
 	if userAgent == nil {
 		c.userAgent = c.headerAgent
 		c.hasAgent = c.headerAgent != ""

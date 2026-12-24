@@ -3,7 +3,7 @@
         "generator": "conformance/php/generate.php",
         "php": "8.5.12",
         "packages": {
-            "jaybizzle/crawler-detect": "v1.4.3",
+            "jaybizzle/crawler-detect": "dev-master",
             "jaybizzle/laravel-crawler-detect": "v2.1.0",
             "laravel/framework": "v13.46.0",
             "symfony/http-foundation": "v8.2.1"
@@ -899,6 +899,227 @@
             "out": {
                 "is_crawler": true,
                 "matches": "Googlebot",
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-exclusion-x86-utf8-dot",
+            "in": {
+                "id": "detect-exclusion-x86-utf8-dot",
+                "fn": "detect",
+                "user_agent": "x86_éGooglebot"
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Googlebot",
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-exclusion-no-token-join-bolinuxt",
+            "in": {
+                "id": "detect-exclusion-no-token-join-bolinuxt",
+                "fn": "detect",
+                "user_agent": "boLinuxt"
+            },
+            "out": {
+                "is_crawler": false,
+                "matches": null,
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-exclusion-no-token-join-crlinuxawl",
+            "in": {
+                "id": "detect-exclusion-no-token-join-crlinuxawl",
+                "fn": "detect",
+                "user_agent": "crLinuxawl"
+            },
+            "out": {
+                "is_crawler": false,
+                "matches": null,
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-exclusion-anchored-git-after-browser-prefix",
+            "in": {
+                "id": "detect-exclusion-anchored-git-after-browser-prefix",
+                "fn": "detect",
+                "user_agent": "Mozilla/5.0 git/2.0"
+            },
+            "out": {
+                "is_crawler": false,
+                "matches": null,
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-anchored-git-token",
+            "in": {
+                "id": "detect-anchored-git-token",
+                "fn": "detect",
+                "user_agent": "git/2.0"
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "git/",
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-anchored-git-token-leading-spaces",
+            "in": {
+                "id": "detect-anchored-git-token-leading-spaces",
+                "fn": "detect",
+                "user_agent": "  git/2.0"
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "git/",
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-exclusion-only-mozilla",
+            "in": {
+                "id": "detect-exclusion-only-mozilla",
+                "fn": "detect",
+                "user_agent": "Mozilla/5.0"
+            },
+            "out": {
+                "is_crawler": false,
+                "matches": null,
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-ai-agent-anthropic-claude",
+            "in": {
+                "id": "detect-ai-agent-anthropic-claude",
+                "fn": "detect",
+                "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Anthropic-Claude/1.0; +https://www.anthropic.com)"
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Anthropic-Claude",
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-ai-agent-github-copilot-chat",
+            "in": {
+                "id": "detect-ai-agent-github-copilot-chat",
+                "fn": "detect",
+                "user_agent": "GitHubCopilotChat/0.8.0"
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "GitHubCopilotChat",
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-ai-agent-google-notebooklm",
+            "in": {
+                "id": "detect-ai-agent-google-notebooklm",
+                "fn": "detect",
+                "user_agent": "Google-NotebookLM"
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Google-NotebookLM",
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-ai-agent-cloudflare-autorag",
+            "in": {
+                "id": "detect-ai-agent-cloudflare-autorag",
+                "fn": "detect",
+                "user_agent": "Cloudflare-AutoRAG"
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Cloudflare-AutoRAG",
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-security-scanner-detectify",
+            "in": {
+                "id": "detect-security-scanner-detectify",
+                "fn": "detect",
+                "user_agent": "Mozilla/5.0 (compatible; Detectify)"
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Detectify",
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-monitor-blackbox-exporter",
+            "in": {
+                "id": "detect-monitor-blackbox-exporter",
+                "fn": "detect",
+                "user_agent": "Blackbox Exporter/0.24.0"
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Blackbox Exporter",
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-exclusion-qqdownload-browser",
+            "in": {
+                "id": "detect-exclusion-qqdownload-browser",
+                "fn": "detect",
+                "user_agent": "Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 5.1; QQDownload 1.7; .NET CLR 2.0.50727)"
+            },
+            "out": {
+                "is_crawler": false,
+                "matches": null,
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-exclusion-xbot-senior-device",
+            "in": {
+                "id": "detect-exclusion-xbot-senior-device",
+                "fn": "detect",
+                "user_agent": "Mozilla/5.0 (Linux; Android 8.1.0; XBot_Senior Build/O11019) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/65.0.3325.109 Mobile Safari/537.36"
+            },
+            "out": {
+                "is_crawler": false,
+                "matches": null,
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-exclusion-yandex-music",
+            "in": {
+                "id": "detect-exclusion-yandex-music",
+                "fn": "detect",
+                "user_agent": "Yandex.Music/2019-11-01.trunk.5885661"
+            },
+            "out": {
+                "is_crawler": false,
+                "matches": null,
+                "user_agent": null
+            }
+        },
+        {
+            "id": "detect-catchall-no-cron",
+            "in": {
+                "id": "detect-catchall-no-cron",
+                "fn": "detect",
+                "user_agent": "Mozilla/5.0 (compatible; MyCron/1.0)"
+            },
+            "out": {
+                "is_crawler": false,
+                "matches": null,
                 "user_agent": null
             }
         }

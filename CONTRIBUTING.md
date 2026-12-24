@@ -25,15 +25,9 @@ You need git, Python 3.11 or newer and Go 1.27 or newer.
 
 ## Change behaviour
 
-This package follows jaybizzle/crawler-detect, and PHP is the oracle:
-
-1. Add a case to `conformance/cases/` that shows PHP's behaviour.
-2. Regenerate the fixtures with `scripts/kit parity regenerate` (it needs Docker for the pinned PHP image)
-   and commit them. CI regenerates them again to check the result. If you can't run Docker, open the pull
-   request with the case and ask a maintainer to help.
-3. Make the Go change and its tests; mark the ability in `parity.toml`.
-
-Never edit generated fixtures by hand. See [conformance/README.md](conformance/README.md).
+This package follows jaybizzle/crawler-detect, and PHP is the oracle. Its fixtures are shared with another
+port of the same package, which owns and regenerates them (`[fixtures] source` in `parity.toml`). Propose
+new cases there; take new fixtures here with `scripts/kit parity sync`.
 
 ## Commits and pull requests
 

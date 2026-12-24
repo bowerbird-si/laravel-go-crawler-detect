@@ -58,7 +58,8 @@ func WithExtraCrawlers(patterns ...string) Option {
 }
 
 // WithExtraExclusions appends bounded, non-empty RE2 signatures to the
-// CrawlerDetect exclusion fixtures.
+// CrawlerDetect exclusion fixtures. Each run of exclusions is replaced with one
+// space before crawler matching.
 func WithExtraExclusions(patterns ...string) Option {
 	return appendEntries(patterns, func(c *config) *[]string { return &c.exclusions }, validateExclusion)
 }
@@ -217,7 +218,7 @@ func buildDetector(cfg config, defaults *Detector) (*Detector, error) {
 		if !cfg.custom {
 			bundled = upstreamExclusions[:]
 		}
-		d.exclusions, err = compilePatternGroup(bundled, cfg.exclusions)
+		d.exclusions, err = compileExclusionPattern(bundled, cfg.exclusions)
 		if err != nil {
 			return nil, err
 		}

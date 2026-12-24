@@ -4,21 +4,21 @@ schema = 1
 
 [upstream]
 package = "jaybizzle/crawler-detect"
-version = "1.4.3"
-commit = "1a667c348758a38aa7ab82d596bdc11e2da63002"
+version = "dev-master"
+commit = "0a5100bf3044993b6c754675269dab4fa5be8dc9"
 license = "MIT"
 url = "https://github.com/JayBizzle/Crawler-Detect"
 
 [fixtures]
 # The fixtures come from their owner, the Rust port of jaybizzle/crawler-detect.
 # `scripts/kit parity sync` copies them into `path`; ability ids are shared.
-count = 101
-source = "github.com/bowerbird-si/laravel-rust-crawler-detect@565adbfb20bb847b062583cdc8622ee12c3c1a97:conformance/fixtures"
+count = 122
+source = "github.com/bowerbird-si/laravel-rust-crawler-detect@2bcce29d537c03ba81b67ecca9aa8bd3d3acf0a8:conformance/fixtures"
 path = "testdata/conformance"
 
 [parity]
 level = "full"
-verified = 2026-12-15
+verified = 2026-12-24
 
 [[ability]]
 id = "crawler_detect.construct"
@@ -38,9 +38,12 @@ status = "covered"
 core = true
 tests = [
   "conformance_core_test.go::TestDetectionFixturesMatchPHP",
+  "crawlerdetect_test.go::TestCheck",
   "testdata/conformance/detection.json#detect-googlebot",
   "testdata/conformance/detection.json#detect-browser-chrome-windows",
-  "testdata/conformance/detection.json#detect-empty-string",
+  "testdata/conformance/detection.json#detect-ai-agent-github-copilot-chat",
+  "testdata/conformance/detection.json#detect-security-scanner-detectify",
+  "testdata/conformance/detection.json#detect-catchall-no-cron",
 ]
 
 [[ability]]
@@ -51,8 +54,9 @@ core = true
 tests = [
   "conformance_core_test.go::TestStateFixturesMatchPHP",
   "testdata/conformance/state.json#state-explicit-agent-does-not-mutate-stored-agent",
-  "testdata/conformance/state.json#state-empty-explicit-agent-falls-back-to-stored",
   "testdata/conformance/state.json#state-matches-reset-across-calls",
+  "testdata/conformance/state.json#state-empty-explicit-agent-falls-back-to-stored",
+  "testdata/conformance/state.json#state-zero-explicit-agent-falls-back-to-stored",
 ]
 
 [[ability]]
@@ -126,18 +130,38 @@ tests = [
 ]
 
 [[ability]]
+id = "crawler_detect.http_headers.refresh"
+upstream = "CrawlerDetect::setHttpHeaders($headers) rebuilds a header-derived user agent unless one was set explicitly"
+status = "covered"
+core = true
+tests = [
+  "crawlerdetect_test.go::TestSetHTTPHeadersRebuildsDerivedUserAgent",
+  "conformance_core_test.go::TestStateFixturesMatchPHP",
+  "testdata/conformance/state.json#state-set-http-headers-refreshes-user-agent",
+  "testdata/conformance/state.json#state-set-http-headers-keeps-explicit-user-agent",
+  "testdata/conformance/state.json#state-set-user-agent-null-resumes-following-headers",
+]
+
+[[ability]]
 id = "crawler_detect.exclusions"
-upstream = "Exclusions fixture strips browser tokens and device/app false positives before crawler matching"
+upstream = "Exclusions fixture replaces each exclusion run and its surrounding whitespace with one space before crawler matching"
 status = "covered"
 core = true
 tests = [
   "conformance_core_test.go::TestDetectionFixturesMatchPHP",
-  "crawlerdetect_test.go::TestFixtureData",
-  "crawlerdetect_test.go::TestCustomExclusionBoundsAndLinearScaling",
+  "crawlerdetect_test.go::TestExclusionReplacementKeepsTokensApart",
+  "crawlerdetect_test.go::TestExclusionRunWhitespace",
   "testdata/conformance/detection.json#detect-exclusion-cubot",
   "testdata/conformance/detection.json#detect-exclusion-ipod",
-  "testdata/conformance/detection.json#detect-only-excluded-tokens",
+  "testdata/conformance/detection.json#detect-exclusion-x86-utf8-dot",
   "testdata/conformance/detection.json#detect-exclusion-preserves-name-intelligence",
+  "testdata/conformance/detection.json#detect-only-excluded-tokens",
+  "testdata/conformance/detection.json#detect-exclusion-only-mozilla",
+  "testdata/conformance/detection.json#detect-exclusion-no-token-join-bolinuxt",
+  "testdata/conformance/detection.json#detect-exclusion-anchored-git-after-browser-prefix",
+  "testdata/conformance/detection.json#detect-anchored-git-token",
+  "testdata/conformance/detection.json#detect-exclusion-qqdownload-browser",
+  "testdata/conformance/detection.json#detect-exclusion-xbot-senior-device",
 ]
 
 [[ability]]
@@ -147,6 +171,7 @@ status = "covered"
 core = true
 tests = [
   "conformance_core_test.go::TestDetectionFixturesMatchPHP",
+  "crawlerdetect_test.go::TestCheck",
   "testdata/conformance/detection.json#detect-yandex-search-excluded-by-lookahead",
   "testdata/conformance/detection.json#detect-yandex-bot-precedence",
   "testdata/conformance/detection.json#detect-yandex-search-then-yandexbot",
@@ -160,6 +185,7 @@ status = "covered"
 core = true
 tests = [
   "conformance_core_test.go::TestDetectionFixturesMatchPHP",
+  "crawlerdetect_test.go::TestCheck",
   "testdata/conformance/detection.json#detect-catchall-hyphen-underscore",
   "testdata/conformance/detection.json#detect-catchall-long-match",
   "testdata/conformance/detection.json#detect-catchall-long-nonmatch",
@@ -185,6 +211,7 @@ status = "covered"
 core = false
 tests = [
   "conformance_core_test.go::TestDetectionFixturesMatchPHP",
+  "crawlerdetect_test.go::TestCheck",
   "testdata/conformance/detection.json#detect-browser-amazon-cloudfront",
 ]
 
@@ -211,10 +238,33 @@ core = false
 reason = "Go's linear-time RE2 engine avoids catastrophic PCRE backtracking and enforces configurable limits of 16,384 input bytes, 256 header keys, and 64 values per key by default, with ErrInputTooLong or ErrTooManyHeaders from fallible APIs and false from IsCrawler on rejected input."
 tests = [
   "crawlerdetect_test.go::TestLimits",
+  "crawlerdetect_test.go::TestSetHTTPHeadersKeepsStateOnLimitError",
   "conformance_core_test.go::TestDetectionFixturesMatchPHP",
   "testdata/conformance/detection.json#detect-catchall-long-match",
   "testdata/conformance/detection.json#detect-catchall-long-nonmatch",
 ]
+
+[[ability]]
+id = "crawler_detect.fixtures.crawlers"
+upstream = "Crawlers::getAll() supplies the ordered crawler patterns that Go exposes as Crawlers()"
+status = "covered"
+core = false
+tests = [
+  "crawlerdetect_test.go::TestFixtureData",
+]
+
+[[ability]]
+id = "crawler_detect.fixtures.exclusions"
+upstream = "Exclusions::getAll() supplies the ordered exclusion patterns that Go exposes as Exclusions()"
+status = "covered"
+core = false
+tests = [
+  "crawlerdetect_test.go::TestFixtureData",
+]
+
+# ---------------------------------------------------------------------------
+# Laravel wrapper (jaybizzle/laravel-crawler-detect v2.1.0)
+# ---------------------------------------------------------------------------
 
 [[ability]]
 id = "laravel.service_provider"
@@ -250,17 +300,6 @@ tests = [
   "laravelcrawlerdetect/conformance_test.go::TestLaravelFixturesMatchPHP",
   "laravelcrawlerdetect/laravelcrawlerdetect_test.go::TestRouteMiddlewarePreservesSessionAcrossDerivedContext",
   "laravelcrawlerdetect/laravelcrawlerdetect_test.go::TestRoutedChildRequestDoesNotInheritParentSession",
-  "testdata/conformance/laravel.json#laravel-request-macros-scoped-and-isolated",
-  "testdata/conformance/laravel.json#laravel-request-macros-from-header",
-]
-
-[[ability]]
-id = "laravel.middleware"
-upstream = "Request middleware for attaching crawler detection and optional bot blocking"
-status = "covered"
-core = true
-tests = [
-  "laravelcrawlerdetect/conformance_test.go::TestLaravelFixturesMatchPHP",
   "laravelcrawlerdetect/laravelcrawlerdetect_test.go::TestGlobalAttachmentAndViewHelper",
   "laravelcrawlerdetect/laravelcrawlerdetect_test.go::TestBlockCrawlers",
   "testdata/conformance/laravel.json#laravel-request-macros-scoped-and-isolated",

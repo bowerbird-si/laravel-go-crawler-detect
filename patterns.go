@@ -11,6 +11,10 @@ import (
 // exclusion pattern so repeated exclusion stripping remains linear in input length.
 const defaultMaxExclusionMatchRunes = 256
 
+// exclusionWhitespace is what PCRE's \s matches in PHP's exclusion pattern: the
+// bytes trim() removes, plus form feed.
+const exclusionWhitespace = `[\t\n\x0B\f\r ]`
+
 func lowerByte(b byte) byte {
 	if b >= 'A' && b <= 'Z' {
 		return b + ('a' - 'A')
@@ -475,27 +479,53 @@ func compileSegments(bundled, custom []string) ([]matchSegment, error) {
 }
 
 func compilePatternGroup(bundled, custom []string) (*regexp.Regexp, error) {
-	if len(bundled)+len(custom) == 0 {
-		return nil, nil
+	patterns, ok, err := joinPatterns(bundled, custom)
+	if !ok || err != nil {
+		return nil, err
 	}
-	patterns := make([]string, 0, len(bundled)+len(custom))
+	return compilePattern(patterns)
+}
+
+// compileExclusionPattern builds PHP's exclusion pattern, `(?:\s*<exclusions>)+\s*`:
+// a run of exclusions together with the whitespace around it.
+func compileExclusionPattern(bundled, custom []string) (*regexp.Regexp, error) {
+	patterns, ok, err := joinPatterns(bundled, custom)
+	if !ok || err != nil {
+		return nil, err
+	}
+	return compilePattern("(?:" + exclusionWhitespace + "*" + patterns + ")+" + exclusionWhitespace + "*")
+}
+
+// joinPatterns folds each pattern and wraps it in its own group, so a pattern's
+// inline flags cannot affect other alternatives. ok is false without patterns.
+func joinPatterns(bundled, custom []string) (patterns string, ok bool, err error) {
+	if len(bundled)+len(custom) == 0 {
+		return "", false, nil
+	}
+	groups := make([]string, 0, len(bundled)+len(custom))
 	for _, list := range [][]string{bundled, custom} {
 		for _, pattern := range list {
 			folded, err := preparePattern(pattern)
 			if err != nil {
-				return nil, err
+				return "", false, err
 			}
-			// A pattern's inline flags cannot affect other alternatives.
-			patterns = append(patterns, "(?:"+folded+")")
+			groups = append(groups, "(?:"+folded+")")
 		}
 	}
-	re, err := regexp.Compile(CompileRegex(patterns))
+	return CompileRegex(groups), true, nil
+}
+
+func compilePattern(pattern string) (*regexp.Regexp, error) {
+	re, err := regexp.Compile(pattern)
 	if err != nil {
 		return nil, fmt.Errorf("%w: cannot compile pattern group", ErrInvalidPattern)
 	}
 	return re, nil
 }
 
+// stripExclusions replaces each run of exclusions and the whitespace around it
+// with one space, as PHP's CrawlerDetect::isCrawler() does. The space keeps
+// neighbouring tokens apart and leaves ^ and $ anchors where they were.
 func (d *Detector) stripExclusions(input string) string {
 	if d.exclusions == nil {
 		return input
@@ -509,6 +539,7 @@ func (d *Detector) stripExclusions(input string) string {
 	start := 0
 	for _, match := range matches {
 		stripped.WriteString(input[start:match[0]])
+		stripped.WriteByte(' ')
 		start = match[1]
 	}
 	stripped.WriteString(input[start:])

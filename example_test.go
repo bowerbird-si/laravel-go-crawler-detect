@@ -51,3 +51,21 @@ func ExampleCrawlerDetect() {
 	// false
 	// "\"HeadlessChrome\";v=\"129\" "
 }
+
+func ExampleCrawlerDetect_SetHTTPHeaders() {
+	session, err := crawlerdetect.NewWithHeaders(map[string][]string{"User-Agent": {"Googlebot/2.1"}}, nil)
+	if err != nil {
+		panic(err)
+	}
+	fixed := "curl/8.4.0"
+	session.SetUserAgent(&fixed)
+	if err := session.SetHTTPHeaders(map[string][]string{"User-Agent": {"Mozilla/5.0 Firefox/130.0"}}); err != nil {
+		panic(err)
+	}
+	fmt.Println(session.IsCrawler(), session.GetMatches(), session.GetUserAgent())
+	session.SetUserAgent(nil)
+	fmt.Printf("%q\n", session.GetUserAgent())
+	// Output:
+	// true curl curl/8.4.0
+	// "Mozilla/5.0 Firefox/130.0 "
+}

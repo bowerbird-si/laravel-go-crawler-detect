@@ -3,16 +3,16 @@
     "generator": "conformance/php/generate.php",
     "php": "8.5.12",
     "packages": {
-        "jaybizzle/crawler-detect": "v1.4.3",
+        "jaybizzle/crawler-detect": "dev-master",
         "jaybizzle/laravel-crawler-detect": "v2.1.0",
         "laravel/framework": "v13.46.0",
         "symfony/http-foundation": "v8.2.1"
     },
     "files": {
-        "detection.json": 68,
+        "detection.json": 85,
         "headers.json": 23,
         "laravel.json": 4,
-        "state.json": 6
+        "state.json": 10
     },
-    "total_cases": 101
+    "total_cases": 122
 }

@@ -1,7 +1,7 @@
 # laravel-go-crawler-detect
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-crawler-detect/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-crawler-detect/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![Go reference](https://img.shields.io/badge/pkg.go.dev-reference-blue?style=flat&logo=go)](https://pkg.go.dev/github.com/bowerbird-si/laravel-go-crawler-detect) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-crawler-detect/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20101%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![Discord](https://img.shields.io/badge/community-Discord-5865F2?style=flat&logo=discord)](https://bowerbird.si/community)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-crawler-detect/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-crawler-detect/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![Go reference](https://img.shields.io/badge/pkg.go.dev-reference-blue?style=flat&logo=go)](https://pkg.go.dev/github.com/bowerbird-si/laravel-go-crawler-detect) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-crawler-detect/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20122%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![Discord](https://img.shields.io/badge/community-Discord-5865F2?style=flat&logo=discord)](https://bowerbird.si/community)
 <!-- /kit:badges -->
 
 Go port of [`jaybizzle/crawler-detect`](https://github.com/JayBizzle/Crawler-Detect): bot, crawler and spider detection from HTTP User-Agent and related headers.
@@ -40,11 +40,11 @@ for the runnable [adapter example](laravelcrawlerdetect/example_test.go).
 ## PHP parity
 
 <!-- kit:parity -->
-Follows [jaybizzle/crawler-detect](https://github.com/JayBizzle/Crawler-Detect) 1.4.3 (commit `1a667c348758`).
+Follows [jaybizzle/crawler-detect](https://github.com/JayBizzle/Crawler-Detect) dev-master (commit `0a5100bf3044`).
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
-| full | 20 | 15 | 5 | 0 | 101 | 2026-12-15 |
+| full | 22 | 17 | 5 | 0 | 122 | 2026-12-24 |
 
 Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/laravel-go-crawler-detect/blob/main/parity.toml), with the tests that cover it or the reason it differs.
 <!-- /kit:parity -->
@@ -70,7 +70,7 @@ See the [configuration guide](docs/configuration.md) for detector options, Larav
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-43 tests · 101 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
+48 tests · 122 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
@@ -89,7 +89,7 @@ sure, open an issue first.
 ## Credits
 
 This port follows [jaybizzle/crawler-detect](https://github.com/JayBizzle/Crawler-Detect)
-v1.4.3 and [jaybizzle/laravel-crawler-detect](https://github.com/JayBizzle/Laravel-Crawler-Detect)
+master commit `0a5100bf` (after v1.4.3) and [jaybizzle/laravel-crawler-detect](https://github.com/JayBizzle/Laravel-Crawler-Detect)
 v2.1.0. See [NOTICE](NOTICE) for the upstream licence notices.
 
 ## Status and licence

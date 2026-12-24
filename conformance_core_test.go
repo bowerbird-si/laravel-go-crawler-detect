@@ -45,9 +45,9 @@ func TestPHPFixtureManifest(t *testing.T) {
 		Files map[string]int
 		Total int `json:"total_cases"`
 	}](t, "manifest.json")
-	want := map[string]int{"detection.json": 68, "headers.json": 23, "state.json": 6, "laravel.json": 4}
-	if len(manifest.Files) != len(want) || manifest.Total != 101 {
-		t.Fatalf("manifest has counts %v and total %d, want %v and 101", manifest.Files, manifest.Total, want)
+	want := map[string]int{"detection.json": 85, "headers.json": 23, "state.json": 10, "laravel.json": 4}
+	if len(manifest.Files) != len(want) || manifest.Total != 122 {
+		t.Fatalf("manifest has counts %v and total %d, want %v and 122", manifest.Files, manifest.Total, want)
 	}
 	total := 0
 	seen := make(map[string]bool)

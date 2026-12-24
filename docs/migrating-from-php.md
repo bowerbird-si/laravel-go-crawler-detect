@@ -9,7 +9,7 @@ Map calls from jaybizzle/crawler-detect and jaybizzle/laravel-crawler-detect to 
 | `new CrawlerDetect($headers, $userAgent)` | `crawlerdetect.NewWithHeaders(headers, userAgent)` with a multivalued map and optional `*string` |
 | `isCrawler($agent)` | `crawlerdetect.Check(agent)` for a standalone check, or `session.IsCrawler(agent)` for an override |
 | `getMatches()` | `result.Match` from `Check`, or `session.Matched()` for a match and presence flag |
-| `setHttpHeaders($headers)` | `SetHTTPHeaders`, `SetHTTPHeader`, or `SetHeaderMap` according to the map type |
+| `setHttpHeaders($headers)` | `SetHTTPHeaders`, `SetHTTPHeader`, or `SetHeaderMap` according to the map type. Each rebuilds a user agent derived from headers |
 | `setUserAgent(null)` and `getUserAgent()` | `SetUserAgent(nil)` and `GetUserAgent()`. Use `HasUserAgent()` to preserve PHP null semantics |
 | `getUaHttpHeaders()` | `session.GetUAHTTPHeaders()` or `detector.UAHeaders()` |
 | `Crawlers::getAll()` and `Exclusions::getAll()` | `crawlerdetect.Crawlers()` and `crawlerdetect.Exclusions()` |
@@ -44,6 +44,27 @@ fmt.Println(session.IsCrawler("Amazon CloudFront"))
 fmt.Printf("%q\n", session.GetUserAgent())
 ```
 
+## Replace headers in a session
+
+PHP's `setHttpHeaders()` rebuilds a user agent that came from headers. A user agent passed to the constructor or to `setUserAgent()` is kept until `setUserAgent(null)`. Go does the same. The example keeps an explicit agent across a header change, then follows the headers again. See the [header example](../example_test.go).
+
+```go
+session, err := crawlerdetect.NewWithHeaders(map[string][]string{"User-Agent": {"Googlebot/2.1"}}, nil)
+if err != nil {
+	panic(err)
+}
+fixed := "curl/8.4.0"
+session.SetUserAgent(&fixed)
+if err := session.SetHTTPHeaders(map[string][]string{"User-Agent": {"Mozilla/5.0 Firefox/130.0"}}); err != nil {
+	panic(err)
+}
+fmt.Println(session.IsCrawler(), session.GetMatches(), session.GetUserAgent())
+session.SetUserAgent(nil)
+fmt.Printf("%q\n", session.GetUserAgent())
+```
+
+It prints `true curl curl/8.4.0`, then the quoted agent derived from the new headers. A header set that exceeds a limit returns `ErrInputTooLong` or `ErrTooManyHeaders` and leaves the previous headers and user agent in place.
+
 ## Move a Laravel route
 
 PHP's provider adds macros to the request. A route can call `isCrawler()` on its request argument.
@@ -72,7 +93,8 @@ route.Get("/", func(r *web.Request) *web.Response {
 
 ## Migration traps
 
-- Use `SetUserAgent(nil)` after a successful header setter to refresh the stored agent. Header setters alone preserve the current agent.
+- Header setters rebuild a user agent that came from headers, as PHP's `setHttpHeaders()` does. To keep an agent across header changes, set it with `SetUserAgent`; `SetUserAgent(nil)` makes it follow the headers again.
+- `Check` replaces each run of exclusions and the whitespace around it with one space, and does not trim the result. `Mozilla/5.0 git/2.0` is not a crawler while `git/2.0` is, as in PHP. An exclusion at the start leaves a leading space, so an anchored custom pattern such as `^internal-indexer` does not match `noise internal-indexer/1.0`.
 - In a session, `IsCrawler("")` and `IsCrawler("0")` fall back to the stored agent, as in PHP. Use the stateless `Check` to check an empty input literally.
 - Use `Matched()` and `HasUserAgent()` on the core session when PHP null and an empty string have different meanings. Go facade getters return empty strings when their request state is absent.
 - Keep the Laravel singleton for matching configuration and use `ForRequest` for mutable state. Outside request middleware, facade checks with an explicit agent still work and the facade keeps no latest match.

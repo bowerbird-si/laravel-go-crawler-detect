@@ -37,12 +37,12 @@ func TestCheck(t *testing.T) {
 		{"Yandex quoted exclusion", `"Yandex"`, ""},
 		{"Yandex module exclusion", "YandexModule2", ""},
 		{"CloudFront issue 594", "Amazon CloudFront", ""},
+		{"no cron catch-all", "Mozilla/5.0 (compatible; MyCron/1.0)", ""},
 		{"exclusion leaves signature", "Mozilla/5.0 FirefoxBot Name Intelligence", "FirefoxBot"},
 		{"range", "Y!J-AbC", "Y!J-AbC"},
 		{"two exclusion bytes", "x86_éGooglebot", "Googlebot"},
 		{"partial UTF-8 exclusion", "x86_KGooglebot", "Googlebot"},
-		{"wildcard matches one byte", "URLy.Warning", "URLy.Warning"},
-		{"wildcard rejects two bytes", "URLyéWarning", ""},
+		{"wildcard spans a two-byte character", "Javaéoutbrain", "Javaéoutbrain"},
 		{"quoted backslash", `Zend\Http\Client`, `Zend\Http\Client`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -67,8 +67,8 @@ func TestFixtureData(t *testing.T) {
 		get  func() []string
 		size int
 	}{
-		{Crawlers, 1489},
-		{Exclusions, 53},
+		{Crawlers, 1741},
+		{Exclusions, 72},
 		{Headers, 11},
 		{Default().UAHeaders, 11},
 	} {
@@ -278,7 +278,7 @@ func TestASCIIFoldingAndPHPTrim(t *testing.T) {
 		{"quoted [literal]", "quoted [literal]"},
 		{"K", "K"},
 		{"S", "S"},
-		{"KeREMOVEy", "Key"},
+		{"KeREMOVEy", ""},
 	} {
 		if got, err := d.Check(tt.in); err != nil || got.Match != tt.match || got.UserAgent != tt.in {
 			t.Errorf("Check(%q) = %#v, %v, want match %q", tt.in, got, err, tt.match)
@@ -320,11 +320,11 @@ func TestSession(t *testing.T) {
 	if err := s.SetHTTPHeader(http.Header{"User-Agent": {"Googlebot"}}); err != nil {
 		t.Fatal(err)
 	}
-	if s.GetUserAgent() != "bingbot " || s.SetUserAgent(nil) != "Googlebot " || !s.IsCrawler() {
-		t.Fatal("updating headers or deriving the user agent failed")
+	if s.GetUserAgent() != "Googlebot " || !s.IsCrawler() {
+		t.Fatal("updating headers did not rebuild the derived user agent")
 	}
-	if err := s.SetHeaderMap(map[string]string{"From": "bingbot"}); err != nil || s.SetUserAgent(nil) != "bingbot " {
-		t.Fatalf("SetHeaderMap = %v", err)
+	if err := s.SetHeaderMap(map[string]string{"From": "bingbot"}); err != nil || s.GetUserAgent() != "bingbot " || !s.IsCrawler() {
+		t.Fatalf("SetHeaderMap = %v, stored agent %q", err, s.GetUserAgent())
 	}
 	if err := s.SetHTTPHeaders(map[string][]string{"User-Agent": {strings.Repeat("a", DefaultMaxInputBytes)}}); !errors.Is(err, ErrInputTooLong) ||
 		s.SetUserAgent(nil) != "bingbot " {
@@ -339,6 +339,114 @@ func TestSession(t *testing.T) {
 	}
 	if !slices.Equal(s.GetUAHTTPHeaders(), Headers()) {
 		t.Fatal("session header list differs from upstream")
+	}
+}
+
+// Upstream #666: replacing an exclusion cannot join its neighbours into a new
+// token or move one to an end of the string where an anchored pattern matches.
+func TestExclusionReplacementKeepsTokensApart(t *testing.T) {
+	t.Parallel()
+	for _, agent := range []string{
+		"boLinuxt", "crLinuxawl", "Mozilla/5.0 git/2.0", "Mozilla/5.0",
+		"   \t\n\r\x00\x0b  ", "Mozilla/5.0 Safari/537.36 Linux x64",
+	} {
+		if got, err := Check(agent); err != nil || got.Crawler || got.Match != "" {
+			t.Errorf("Check(%q) = %#v, %v, want no crawler", agent, got, err)
+		}
+	}
+	for _, agent := range []string{"git/2.0", "  git/2.0", "\tgit/2.0\x00"} {
+		if got, err := Check(agent); err != nil || !got.Crawler || got.Match != "git/" {
+			t.Errorf("Check(%q) = %#v, %v, want match %q", agent, got, err, "git/")
+		}
+	}
+
+	// Custom exclusions get the same replacement.
+	custom := mustDetector(t, WithCustomPatterns([]string{"^internal-indexer"}, []string{"noise"}, nil))
+	for _, tt := range []struct{ agent, match string }{
+		{"internal-indexer/1.0 noise", "internal-indexer"},
+		{"noise internal-indexer/1.0", ""},
+	} {
+		if got, err := custom.Check(tt.agent); err != nil || got.Match != tt.match || got.Crawler != (tt.match != "") {
+			t.Errorf("custom Check(%q) = %#v, %v, want match %q", tt.agent, got, err, tt.match)
+		}
+	}
+}
+
+// The whitespace around a run is what PCRE's \s matches: the bytes trim removes
+// plus form feed, and nothing else.
+func TestExclusionRunWhitespace(t *testing.T) {
+	t.Parallel()
+	for _, join := range []string{" ", "\t", "\n", "\x0b", "\f", "\r"} {
+		if got := Default().stripExclusions("Mozilla/5.0" + join + "Linux x"); got != " x" {
+			t.Errorf("run joined by %q left %q, want %q", join, got, " x")
+		}
+	}
+	if got := Default().stripExclusions("Mozilla/5.0\x00Linux x"); got != " \x00 x" {
+		t.Errorf("run joined by NUL left %q, want %q", got, " \x00 x")
+	}
+}
+
+// Upstream #678: setting headers rebuilds a user agent that came from headers,
+// and keeps one that was set explicitly until SetUserAgent(nil).
+func TestSetHTTPHeadersRebuildsDerivedUserAgent(t *testing.T) {
+	t.Parallel()
+	const firefox = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0"
+	derived, err := NewWithHeaders(map[string][]string{"User-Agent": {"Googlebot/2.1"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !derived.IsCrawler() || derived.GetMatches() != "Googlebot" {
+		t.Fatalf("initial check matched %q", derived.GetMatches())
+	}
+	if err := derived.SetHTTPHeaders(map[string][]string{"User-Agent": {firefox}}); err != nil {
+		t.Fatal(err)
+	}
+	if derived.IsCrawler() || derived.GetUserAgent() != firefox+" " {
+		t.Fatalf("derived user agent after SetHTTPHeaders = %q, want the new headers", derived.GetUserAgent())
+	}
+	if err := derived.SetHTTPHeaders(nil); err != nil || derived.HasUserAgent() || derived.IsCrawler() {
+		t.Fatalf("clearing headers left user agent %q", derived.GetUserAgent())
+	}
+
+	curl := "curl/8.4.0"
+	fixed, err := NewWithHeaders(map[string][]string{"User-Agent": {"Googlebot/2.1"}}, &curl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fixed.SetHTTPHeaders(map[string][]string{"User-Agent": {firefox}}); err != nil {
+		t.Fatal(err)
+	}
+	if !fixed.IsCrawler() || fixed.GetMatches() != "curl" || fixed.GetUserAgent() != curl {
+		t.Fatalf("explicit user agent was replaced by %q", fixed.GetUserAgent())
+	}
+	if fixed.SetUserAgent(nil) != firefox+" " || fixed.IsCrawler() {
+		t.Fatalf("SetUserAgent(nil) = %q, want it to follow the headers", fixed.GetUserAgent())
+	}
+	if err := fixed.SetHTTPHeaders(map[string][]string{"User-Agent": {"bingbot/2.0"}}); err != nil {
+		t.Fatal(err)
+	}
+	if !fixed.IsCrawler() || fixed.GetMatches() != "bingbot" || fixed.GetUserAgent() != "bingbot/2.0 " {
+		t.Fatalf("user agent after following headers = %q, matched %q", fixed.GetUserAgent(), fixed.GetMatches())
+	}
+}
+
+// A header set the detector rejects changes neither the headers nor the user agent.
+func TestSetHTTPHeadersKeepsStateOnLimitError(t *testing.T) {
+	t.Parallel()
+	curl := "curl/8.4.0"
+	for name, agent := range map[string]*string{"derived": nil, "explicit": &curl} {
+		s, err := NewWithHeaders(map[string][]string{"User-Agent": {"Googlebot"}}, agent, WithMaxInputBytes(16))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Each header fits the 16-byte limit with its trailing space; together they are 21 bytes.
+		long := map[string][]string{"User-Agent": {"Mozilla/5.0"}, "From": {"googlebot"}}
+		if err := s.SetHTTPHeaders(long); !errors.Is(err, ErrInputTooLong) {
+			t.Fatalf("%s: oversized headers returned %v, want ErrInputTooLong", name, err)
+		}
+		if s.SetUserAgent(nil) != "Googlebot " || !s.IsCrawler() || s.GetMatches() != "Googlebot" {
+			t.Fatalf("%s: rejected headers replaced the stored state: %q", name, s.GetUserAgent())
+		}
 	}
 }
 
