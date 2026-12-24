@@ -56,9 +56,12 @@ func TestCheck(t *testing.T) {
 		})
 	}
 
+	// RE2 keeps this long token without a keyword linear. Under -race on a loaded
+	// runner the check takes a second or more, so the ceiling that guards against
+	// quadratic blowup is generous, as in TestCustomExclusionBoundsAndLinearScaling.
 	start := time.Now()
-	if IsCrawler(long) || time.Since(start) > time.Second {
-		t.Fatal("8,000 byte non-crawler token did not complete as expected within one second")
+	if IsCrawler(long) || time.Since(start) > 5*time.Second {
+		t.Fatal("8,000 byte non-crawler token matched or did not complete within five seconds")
 	}
 }
 
